@@ -88,6 +88,9 @@ router/guards/auth.guard.ts
 
 ## Giai đoạn hiện tại (chưa có SSO)
 
+- Từ 30/11/2026: dùng `MA_ND` + mật khẩu nội bộ trong `V_NGUOIDUNG_DIABAN`; đã bỏ đăng nhập chỉ nhập tài khoản. Chi tiết triển khai và cấp mật khẩu đầu tiên xem `12-password-auth.md`.
+- API dùng bearer JWT lưu trong bộ nhớ frontend. Cookie HttpOnly chỉ để khôi phục phiên, có thời hạn 30 ngày khi chọn ghi nhớ, hoặc cookie phiên khi không chọn. Các token của luồng cũ không còn hợp lệ.
+
 - Trong lúc chờ tích hợp SSO thật, có thể dựng **AuthModule tạm** với login user/password nội bộ hoặc mock user,
   nhưng nên giữ đúng interface (`AuthUser`, `JwtAuthGuard`, `RolesGuard`) để khi tích hợp SSO thật chỉ cần thay
   `auth.service.ts` mà không phải sửa toàn bộ các module dashboard đã gắn `@UseGuards`.

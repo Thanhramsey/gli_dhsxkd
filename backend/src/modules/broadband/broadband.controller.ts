@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { BroadbandService } from './broadband.service.js';
 import { BroadbandQueryDto } from './dto/broadband-query.dto.js';
 
 @ApiTags('broadband')
-@ApiCookieAuth('dhsxkd_session')
+@ApiBearerAuth()
 @Controller('broadband')
 @UseGuards(JwtAuthGuard)
 export class BroadbandController {

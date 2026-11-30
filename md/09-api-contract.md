@@ -1,11 +1,13 @@
 # API Contract — Auth và Menu
 
-Tất cả response thành công được bọc theo `{ success, data, meta }`. Session được lưu trong cookie HttpOnly `dhsxkd_session`.
+Tất cả response thành công được bọc theo `{ success, data, meta }`. API bảo vệ yêu cầu `Authorization: Bearer <accessToken>`. Cookie HttpOnly `dhsxkd_session` chỉ để khôi phục phiên bằng `/auth/session`, không thay bearer header.
 
 | Method | Endpoint | Xác thực | Nội dung |
 |---|---|---|---|
-| `POST` | `/auth/login` | Public | Nhận `{ "account": "MA_ND" }`, không nhận mật khẩu |
-| `GET` | `/auth/me` | Session | Hồ sơ, nhóm quyền và mã menu của người đang đăng nhập |
+| `POST` | `/auth/login` | Public | Nhận `{ "account": "MA_ND", "password": "...", "remember": false }`; trả `accessToken`, `tokenType: "Bearer"`, `expiresIn`, `user` |
+| `POST` | `/auth/session` | Cookie HttpOnly | Khôi phục bearer token và hồ sơ; trả cùng cấu trúc với login, không kéo dài hạn cookie |
+| `POST` | `/auth/change-password` | Bearer | Nhận `oldPassword`, `newPassword`, `confirmPassword`; trả bearer token mới, cập nhật cookie và vô hiệu token cũ |
+| `GET` | `/auth/me` | Bearer | Hồ sơ, nhóm quyền và mã menu của người đang đăng nhập |
 | `POST` | `/auth/logout` | Public | Xóa session cookie |
 | `GET` | `/menus/mine` | Session | Cây menu của nhóm được map qua `LEVEL_ROLE` |
 | `GET` | `/menus/catalog` | Session + mã menu quản trị | Toàn bộ cây menu để quản trị |

@@ -11,9 +11,11 @@ import {
   IsString,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 
 export class CreateUserDto {
+  @IsString() @MinLength(9) @MaxLength(128) password!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) account!: string;
   @IsString() @IsNotEmpty() employeeId!: string;
   @IsOptional() @Type(() => Number) @IsInt() @IsIn([0, 1]) status = 1;

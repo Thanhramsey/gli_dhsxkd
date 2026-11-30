@@ -1,11 +1,12 @@
 import type { AxiosError } from 'axios'
-import { http } from './http'
+import { http, setAccessToken } from './http'
 import type { ApiErrorResponse, ApiResponse } from '../types/api'
 import type { AuthUser, MenuItem, UserGroup } from '../types/auth'
 
 interface AuthPayload {
   user: AuthUser
 }
+interface LoginPayload extends AuthPayload { accessToken: string; tokenType: 'Bearer'; expiresIn: number }
 
 function normalizeUser(user: AuthUser): AuthUser {
   return {
@@ -24,16 +25,27 @@ function normalizeMenu(menu: MenuItem): MenuItem {
 }
 
 export const authApi = {
-  async login(account: string): Promise<AuthUser> {
-    const response = await http.post<ApiResponse<AuthPayload>>('/auth/login', { account })
+  async login(account: string, password: string, remember: boolean): Promise<AuthUser> {
+    setAccessToken(null)
+    const response = await http.post<ApiResponse<LoginPayload>>('/auth/login', { account, password, remember })
+    setAccessToken(response.data.data.accessToken)
     return normalizeUser(response.data.data.user)
+  },
+  async restoreSession(): Promise<AuthUser> {
+    const response = await http.post<ApiResponse<LoginPayload>>('/auth/session')
+    setAccessToken(response.data.data.accessToken)
+    return normalizeUser(response.data.data.user)
+  },
+  async changePassword(oldPassword: string, newPassword: string, confirmPassword: string): Promise<void> {
+    const response = await http.post<ApiResponse<LoginPayload>>('/auth/change-password', { oldPassword, newPassword, confirmPassword }, { timeout: 30_000 })
+    setAccessToken(response.data.data.accessToken)
   },
   async me(): Promise<AuthUser> {
     const response = await http.get<ApiResponse<AuthPayload>>('/auth/me')
     return normalizeUser(response.data.data.user)
   },
   async logout(): Promise<void> {
-    await http.post('/auth/logout')
+    try { await http.post('/auth/logout') } finally { setAccessToken(null) }
   },
   async myMenus(): Promise<MenuItem[]> {
     const response = await http.get<ApiResponse<MenuItem[]>>('/menus/mine')

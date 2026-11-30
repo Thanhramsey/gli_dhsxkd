@@ -23,6 +23,7 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 | `05-charts-echarts.md` | Quy ước dựng biểu đồ ECharts, wrapper component, theme |
 | `06-sso-vnpt.md` | Thiết kế tích hợp SSO VNPT (OAuth2/OIDC), phân quyền |
 | `07-coding-standards.md` | Coding convention chung, git, review checklist |
+| `12-password-auth.md` | Đăng nhập mật khẩu, bearer token, ghi nhớ phiên và cấp mật khẩu đầu tiên |
 
 ## Nguyên tắc AI cần tuân thủ khi code dự án này
 

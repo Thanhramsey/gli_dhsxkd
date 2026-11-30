@@ -61,3 +61,5 @@ IIS/nginx tại domain API chuyển nguyên đường dẫn và mọi phương t
 Để Nest quản lý CORS; proxy cần giữ các header `Access-Control-*` trên cả response thành công và lỗi như 401. Tránh cấu hình thêm header CORS trùng ở proxy và tránh chặn OPTIONS hoặc yêu cầu Windows Authentication trước khi request tới Nest.
 
 Frontend gửi cookie bằng `withCredentials: true`; backend cho phép credentials và đúng origin frontend. Hai domain production cùng chạy HTTPS nên cookie host-only `SameSite=Lax; Secure` hiện tại phù hợp, không cần đặt cookie domain dùng chung.
+
+Sau khi chuyển sang mật khẩu: cookie chỉ để khôi phục phiên qua `/auth/session`; request API dùng header `Authorization: Bearer ...`. Proxy phải chuyển tiếp header `Authorization`. Trước khi cập nhật phiên bản mới, cấp mật khẩu quản trị đầu tiên theo `12-password-auth.md`.

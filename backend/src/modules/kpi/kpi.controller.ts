@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { KpiQueryDto } from './kpi-query.dto.js';
 import { KpiPscQueryDto } from './kpi-psc-query.dto.js';
@@ -9,7 +9,7 @@ import { KpiV2GroupQueryDto, KpiV2ReportQueryDto } from './kpi-v2-group-query.dt
 import { KpiService } from './kpi.service.js';
 
 @ApiTags('kpi')
-@ApiCookieAuth('dhsxkd_session')
+@ApiBearerAuth()
 @Controller('kpi')
 @UseGuards(JwtAuthGuard)
 export class KpiController {

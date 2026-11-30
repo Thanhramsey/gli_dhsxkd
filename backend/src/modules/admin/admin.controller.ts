@@ -10,7 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { MenuAdminGuard } from '../menu/menu-admin.guard.js';
 import { AdminService } from './admin.service.js';
@@ -29,7 +29,7 @@ import {
 } from './dto/admin.dto.js';
 
 @ApiTags('admin')
-@ApiCookieAuth('dhsxkd_session')
+@ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, MenuAdminGuard)
 export class AdminController {

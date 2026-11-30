@@ -18,7 +18,7 @@ export const adminApi = {
     const response = await http.get<ApiResponse<AdminUser[]>>('/admin/users', { params: { search } })
     return response.data.data
   },
-  async createUser(input: UserInput): Promise<void> {
+  async createUser(input: UserInput & { password: string }): Promise<void> {
     await http.post('/admin/users', input)
   },
   async updateUser(id: string, input: Partial<UserInput>): Promise<void> {

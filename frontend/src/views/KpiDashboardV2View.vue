@@ -20,8 +20,8 @@ const unmetColor = '#d5424b'
 const topColor = '#1674c6'
 const middleColor = '#d18a22'
 const noPlanColor = '#8193a3'
-const planColor = '#1879c5'
 const theme = useTheme()
+const planColor = computed(() => theme.global.current.value.dark ? '#A5B4FC' : '#4338CA')
 const chartTooltipStyle = computed(() => ({
   backgroundColor: theme.global.current.value.dark ? '#233443' : '#fff',
   borderColor: theme.global.current.value.dark ? '#456073' : '#d7e0e8',
@@ -348,7 +348,7 @@ const unitChartOption = computed(() => {
       { name: 'Thực hiện', type: 'bar', barMaxWidth: 42, data: source.map(row => {
         return { value: unitActual(row), itemStyle: { color: unitRankColor(row), borderRadius: [4, 4, 0, 0] } }
       }) },
-      { name: 'Kế hoạch', type: 'line', symbol: 'circle', symbolSize: 8, smooth: false, lineStyle: { width: 2, color: planColor }, itemStyle: { color: planColor }, data: source.map(row => unitPlan(row)) },
+      { name: 'Kế hoạch', type: 'line', symbol: 'circle', symbolSize: 8, smooth: false, lineStyle: { width: 2.5, type: 'dashed', color: planColor.value }, itemStyle: { color: planColor.value }, data: source.map(row => unitPlan(row)) },
     ],
   }, theme.global.current.value.dark)
 })
@@ -368,7 +368,7 @@ const unitTrendOption = computed(() => {
         const completion = rate(trendActual(row), trendPlan(row))
         return { value: trendActual(row), itemStyle: { color: completion == null ? noPlanColor : completion >= 100 ? achievedColor : unmetColor, borderRadius: [5, 5, 0, 0] } }
       }) },
-      { name: unitPeriodFields.value.planLabel, type: 'line', symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, color: planColor }, itemStyle: { color: planColor }, data: source.map(row => trendPlan(row)) },
+      { name: unitPeriodFields.value.planLabel, type: 'line', symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, type: 'dashed', color: planColor.value }, itemStyle: { color: planColor.value }, data: source.map(row => trendPlan(row)) },
     ],
   }, theme.global.current.value.dark)
 })
@@ -467,8 +467,6 @@ async function load() {
 function changePtmUnitScope(value: PtmUnitScope) {
   if (ptmUnitScope.value === value) return
   ptmUnitScope.value = value
-  unitCode.value = null
-  rows.value = []
   loaded.value = false
   void load()
 }
@@ -684,6 +682,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.unit-legend .legend-line{border-top-style:dashed}
 .unit-chart-heading{position:relative;min-height:36px;padding:4px 140px}.unit-chart-heading h2{text-align:center}.unit-chart-heading :deep(.v-btn){position:absolute;right:0;top:0}@media(max-width:800px){.unit-chart-heading{padding:4px 0}.unit-chart-heading :deep(.v-btn){position:static;display:flex;margin:10px auto 0}}
 .report-group-tabs{padding:0 20px;border-bottom:1px solid rgba(var(--v-border-color),.18);background:color-mix(in srgb,rgb(var(--v-theme-primary)) 2%,rgb(var(--v-theme-surface)));--v-tabs-height:50px}
 .report-group-tabs :deep(.v-tab){min-width:0;padding:0 20px;color:rgba(var(--v-theme-on-surface),.72)!important;font-size:14px;font-weight:650;letter-spacing:0;text-transform:none;transition:background-color .18s,color .18s}

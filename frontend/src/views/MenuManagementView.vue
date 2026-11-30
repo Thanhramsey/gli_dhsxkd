@@ -33,6 +33,8 @@ let employeeRequestId = 0
 const userDialog = ref(false)
 const editingUser = ref<AdminUser | null>(null)
 const userForm = reactive<UserInput>({ account: '', employeeId: '', status: 1, groupIds: [] })
+const initialPassword = ref('')
+watch(userDialog, open => { if (!open) initialPassword.value = '' })
 
 const groupDialog = ref(false)
 const editingGroup = ref<AdminGroup | null>(null)
@@ -204,6 +206,7 @@ function openUser(user?: AdminUser) {
     status: user.status,
     groupIds: [...user.groupIds],
   } : { account: '', employeeId: '', status: 1, groupIds: [] })
+  initialPassword.value = ''
   userDialog.value = true
 }
 
@@ -245,7 +248,8 @@ async function saveUser() {
   error.value = ''
   try {
     if (editingUser.value) await adminApi.updateUser(editingUser.value.id, userForm)
-    else await adminApi.createUser(userForm)
+    else await adminApi.createUser({ ...userForm, password: initialPassword.value })
+    initialPassword.value = ''
     userDialog.value = false
     notify(editingUser.value ? 'Đã cập nhật người dùng' : 'Đã thêm người dùng')
     await load()
@@ -475,6 +479,7 @@ onBeforeUnmount(() => {
         <v-form @submit.prevent="saveUser">
           <v-card-text><v-row>
             <v-col cols="12" md="6"><v-text-field v-model.trim="userForm.account" label="Mã người dùng (MA_ND) *" variant="outlined" maxlength="100" :disabled="!!editingUser" required /></v-col>
+            <v-col v-if="!editingUser" cols="12" md="6"><v-text-field v-model="initialPassword" label="Mật khẩu ban đầu *" type="password" autocomplete="new-password" variant="outlined" hint="Từ 9 đến 128 ký tự" persistent-hint maxlength="128" required /></v-col>
             <v-col cols="12"><v-autocomplete id="employee-select" v-model="userForm.employeeId" v-model:search="employeeSearch" :items="employeeOptions" :item-title="employeeTitle" item-value="id" :loading="employeeLoading" :no-data-text="employeeSearch.trim().length < 2 ? 'Nhập ít nhất 2 ký tự để tìm' : 'Không tìm thấy nhân viên'" label="Nhân viên *" placeholder="Tìm theo tên hoặc mã nhân viên" variant="outlined" no-filter required @update:model-value="selectEmployee" /></v-col>
             <v-col cols="12" md="6"><v-select v-model="userForm.status" :items="statusOptions" label="Trạng thái" variant="outlined" /></v-col>
             <v-col cols="12"><v-select v-model="selectedUserGroupId" :items="groups" item-title="name" item-value="id" label="Nhóm người dùng (LEVEL_ROLE)" variant="outlined" clearable hint="Mỗi tài khoản được gán một nhóm quyền" persistent-hint /></v-col>

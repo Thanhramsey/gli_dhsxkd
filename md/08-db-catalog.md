@@ -35,7 +35,7 @@ Mỗi người dùng thuộc tối đa một nhóm vì `LEVEL_ROLE` là một c�
 
 - `MA_ND` là định danh tài khoản và không đổi sau khi tạo.
 - Khi chọn `NHANVIEN_ID`, backend sao chép `MA_NV`, `TEN_NV`, `DONVI_ID`, `MA_DV` từ `V_NHANVIEN` và `V_DONVI`.
-- `MATKHAU` được đặt thành `SSO_PENDING` cho tài khoản mới vì ứng dụng không xác thực mật khẩu và sẽ chuyển sang SSO.
+- `MATKHAU` lưu chuỗi `scrypt-v1$salt$hash` (salt ngẫu nhiên, scrypt N=131072/r=8/p=1, khóa 64 byte). Cột cần `VARCHAR2(255 CHAR)`; migration trong `backend/sql/20261130-auth-password.sql`. Không lưu mật khẩu thường; tài khoản còn `SSO_PENDING`/trống phải được cấp mật khẩu bằng công cụ trong `backend/scripts/set-password.mjs`. Khi tạo mới qua quản trị, nhập mật khẩu ban đầu 9–128 ký tự; backend băm trước khi ghi.
 - `TRANGTHAI = 0` là ngừng hoạt động; giá trị khác `0`, `N`, `INACTIVE`, `LOCKED` được coi là hoạt động.
 - `LEVEL_ROLE` có thể để trống nếu tài khoản chưa được phân quyền.
 - Nhóm quyền thực tế chỉ lấy từ `LEVEL_ROLE`; ứng dụng không còn đọc hoặc ghi `V_NGUOIDUNG_NHOMND`.

@@ -11,6 +11,7 @@ export default registerAs('app', () => ({
     .filter(Boolean),
   jwtSecret: process.env.JWT_SECRET,
   sessionTtlSeconds: Number(process.env.AUTH_SESSION_TTL_SECONDS ?? 28_800),
+  rememberTtlSeconds: Number(process.env.AUTH_REMEMBER_TTL_SECONDS ?? 2_592_000),
   secureCookie: process.env.AUTH_COOKIE_SECURE == null
     ? process.env.NODE_ENV === 'production'
     : process.env.AUTH_COOKIE_SECURE === 'true',

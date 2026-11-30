@@ -1,11 +1,11 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CnttService } from './cntt.service.js';
 import { CnttQueryDto } from './dto/cntt-query.dto.js';
 
 @ApiTags('cntt')
-@ApiCookieAuth('dhsxkd_session')
+@ApiBearerAuth()
 @Controller('cntt')
 @UseGuards(JwtAuthGuard)
 export class CnttController {

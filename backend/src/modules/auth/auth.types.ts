@@ -23,6 +23,9 @@ export interface AuthenticatedUser {
 }
 
 export interface SessionPayload {
+  remember?: boolean;
+  passwordVersion: string;
+  purpose: 'access' | 'session';
   sub: string;
   account: string;
   groupIds: string[];

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OracleService } from '../../database/oracle.service.js';
 
 interface AreaUserRow {
+  MATKHAU: unknown;
   MA_ND: unknown;
   NHANVIEN_ID: unknown;
   TRANGTHAI: unknown;
@@ -19,6 +20,7 @@ interface AreaUserRow {
 }
 
 export interface UserRecord {
+  passwordHash: string | null;
   userId: string;
   account: string;
   displayName: string;
@@ -40,7 +42,7 @@ export interface UserRecord {
 
 const FIND_USER = `
   SELECT * FROM (
-    SELECT u.MA_ND, u.NHANVIEN_ID, u.TRANGTHAI,
+    SELECT u.MA_ND, u.NHANVIEN_ID, u.TRANGTHAI, u.MATKHAU,
            NVL(nv.MA_NV, u.MA_NV) AS MA_NV,
            NVL(nv.TEN_NV, u.TEN_NV) AS TEN_NV,
            u.LEVEL_ROLE, g.NHOMND_ID, g.TEN_NHOMND,
@@ -67,11 +69,21 @@ export class AuthRepository {
     return this.mapUser(rows[0]);
   }
 
+  async updatePassword(account: string, oldHash: string, newHash: string): Promise<boolean> {
+    const affected = await this.oracleService.executeMutation(
+      `UPDATE V_NGUOIDUNG_DIABAN SET MATKHAU = :newHash
+        WHERE UPPER(TRIM(MA_ND)) = UPPER(TRIM(:account)) AND MATKHAU = :oldHash`,
+      { account, oldHash, newHash },
+    );
+    return affected > 0;
+  }
+
   private mapUser(row: AreaUserRow): UserRecord {
     const account = this.text(row.MA_ND) ?? '';
     const fullName = this.text(row.TEN_NV) ?? account;
     const groupId = this.text(row.NHOMND_ID);
     return {
+      passwordHash: this.text(row.MATKHAU),
       userId: `area:${account}`,
       account,
       displayName: fullName,

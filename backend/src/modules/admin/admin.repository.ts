@@ -138,6 +138,7 @@ export class AdminRepository {
   }
 
   async createUser(input: {
+    passwordHash: string;
     account: string;
     employeeId: string;
     status: number;
@@ -155,7 +156,7 @@ export class AdminRepository {
           WHERE nv.NHANVIEN_ID = :employeeId`,
         {
           account: input.account,
-          password: 'SSO_PENDING',
+          password: input.passwordHash,
           employeeId: input.employeeId,
           status: input.status,
           groupId: input.groupIds[0] ?? null,

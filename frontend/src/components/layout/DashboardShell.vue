@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay, useTheme } from 'vuetify'
 import vnptLogo from '../../assets/vnpt-logo.png'
 import { useAuthStore } from '../../stores/auth.store'
 import MenuTreeItem from './MenuTreeItem.vue'
+import ChangePasswordDialog from '../ChangePasswordDialog.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -13,6 +14,14 @@ const theme = useTheme()
 const collapsed = ref(false)
 const drawerOpen = ref(!mobile.value)
 const userMenuOpen = ref(false)
+const changePasswordOpen = ref(false)
+const passwordChanged = ref(false)
+function sessionExpired() {
+  auth.clearSession()
+  void router.replace({ name: 'login' })
+}
+onMounted(() => window.addEventListener('auth-expired', sessionExpired))
+onBeforeUnmount(() => window.removeEventListener('auth-expired', sessionExpired))
 
 watch(mobile, (isMobile) => {
   drawerOpen.value = !isMobile
@@ -54,8 +63,8 @@ function toggleTheme() {
 
 async function logout() {
   userMenuOpen.value = false
-  await auth.logout()
-  await router.replace({ name: 'login' })
+  try { await auth.logout() }
+  finally { await router.replace({ name: 'login' }) }
 }
 </script>
 
@@ -133,6 +142,7 @@ async function logout() {
           <v-divider />
           <v-list nav density="comfortable">
             <v-list-item :title="isDark ? 'Giao diện sáng' : 'Giao diện tối'" subtitle="Đổi theme hiển thị" :prepend-icon="isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'" @click="toggleTheme" />
+            <v-list-item title="Đổi mật khẩu" subtitle="Cập nhật mật khẩu" prepend-icon="mdi-lock-reset" @click="userMenuOpen = false; changePasswordOpen = true" />
             <v-list-item class="text-error" title="Đăng xuất" subtitle="Kết thúc phiên làm việc" prepend-icon="mdi-logout" @click="logout" />
           </v-list>
         </v-card>
@@ -142,6 +152,8 @@ async function logout() {
     <v-main class="dashboard-content">
       <slot />
     </v-main>
+    <ChangePasswordDialog v-model="changePasswordOpen" @changed="passwordChanged = true" />
+    <v-snackbar v-model="passwordChanged" color="success" :timeout="5000">Đã đổi mật khẩu thành công.</v-snackbar>
   </div>
 </template>
 

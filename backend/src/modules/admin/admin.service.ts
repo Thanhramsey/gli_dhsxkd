@@ -7,6 +7,7 @@ import {
 import { MenuService } from '../menu/menu.service.js';
 import type { MenuItem } from '../menu/menu.types.js';
 import { AdminRepository } from './admin.repository.js';
+import { hashPassword } from '../auth/password.js';
 import type {
   AssignIdsDto,
   CreateGroupDto,
@@ -45,6 +46,7 @@ export class AdminService {
     const affected = await this.repository.createUser({
       ...input,
       account: input.account.trim(),
+      passwordHash: await hashPassword(input.password),
     });
     if (!affected) throw new BadRequestException('Nhân viên được chọn không tồn tại');
   }

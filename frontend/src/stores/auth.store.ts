@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api/auth.api'
+import { setAccessToken } from '../api/http'
 import type { AuthUser, MenuItem } from '../types/auth'
 
 const menuAdminCode = import.meta.env.VITE_MENU_ADMIN_CODE || 'MENU_MANAGEMENT'
@@ -22,12 +23,23 @@ export const useAuthStore = defineStore('auth', {
       ),
   },
   actions: {
-    async login(account: string) {
+    clearSession() {
+      setAccessToken(null)
+      this.user = null
+      this.menus = []
+      this.initialized = true
+    },
+    async login(account: string, password: string, remember: boolean) {
       this.loading = true
       try {
-        this.user = await authApi.login(account)
-        this.menus = await authApi.myMenus()
+        const user = await authApi.login(account, password, remember)
+        const menus = await authApi.myMenus()
+        this.user = user
+        this.menus = menus
         this.initialized = true
+      } catch (cause) {
+        this.clearSession()
+        throw cause
       } finally {
         this.loading = false
       }
@@ -35,22 +47,20 @@ export const useAuthStore = defineStore('auth', {
     async restoreSession() {
       if (this.initialized) return
       try {
-        this.user = await authApi.me()
+        this.user = await authApi.restoreSession()
         this.menus = await authApi.myMenus()
       } catch {
-        this.user = null
-        this.menus = []
+        this.clearSession()
       } finally {
         this.initialized = true
       }
     },
     async logout() {
+      setAccessToken(null)
       try {
         await authApi.logout()
       } finally {
-        this.user = null
-        this.menus = []
-        this.initialized = true
+        this.clearSession()
       }
     },
   },

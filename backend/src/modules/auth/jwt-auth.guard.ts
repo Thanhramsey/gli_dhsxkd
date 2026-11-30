@@ -40,19 +40,6 @@ export class JwtAuthGuard implements CanActivate {
   ): string | null {
     const authorization = this.first(headers.authorization);
     if (authorization?.startsWith('Bearer ')) return authorization.slice(7);
-
-    const cookie = this.first(headers.cookie);
-    if (!cookie) return null;
-    for (const part of cookie.split(';')) {
-      const [name, ...value] = part.trim().split('=');
-      if (name === SESSION_COOKIE) {
-        try {
-          return decodeURIComponent(value.join('='));
-        } catch {
-          return null;
-        }
-      }
-    }
     return null;
   }
 

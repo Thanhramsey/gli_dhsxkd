@@ -6,6 +6,10 @@ import vnptLogo from '../assets/vnpt-logo.png'
 import { useAuthStore } from '../stores/auth.store'
 
 const account = ref('')
+const password = ref('')
+const remember = ref(false)
+const showPassword = ref(false)
+const passwordError = ref<string | null>(null)
 const error = ref<string | null>(null)
 const accountError = ref<string | null>(null)
 const submitting = ref(false)
@@ -17,11 +21,13 @@ async function submit() {
   if (submitting.value) return
   account.value = account.value.trim()
   accountError.value = account.value ? null : 'Vui lòng nhập mã người dùng MA_ND'
-  if (accountError.value) return
+  passwordError.value = password.value ? null : 'Vui lòng nhập mật khẩu'
+  if (accountError.value || passwordError.value) return
   error.value = null
   submitting.value = true
   try {
-    await auth.login(account.value)
+    await auth.login(account.value, password.value, remember.value)
+    password.value = ''
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect)
   } catch (reason) {
@@ -55,7 +61,7 @@ async function submit() {
           <span>VNPT Gia Lai</span>
         </div>
         <h2>Đăng nhập hệ thống</h2>
-        <p class="login-card__intro">Sử dụng mã người dùng được cấp trên hệ thống để đăng nhập.</p>
+        <p class="login-card__intro">Sử dụng tài khoản và mật khẩu được cấp để đăng nhập.</p>
         <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-5">{{ error }}</v-alert>
         <v-form class="login-form" @submit.prevent="submit">
           <v-text-field
@@ -74,6 +80,8 @@ async function submit() {
             persistent-hint
             @update:model-value="accountError = null"
           />
+          <v-text-field v-model="password" name="password" label="Mật khẩu" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" prepend-inner-icon="mdi-lock-outline" :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" variant="outlined" color="primary" maxlength="128" :error-messages="passwordError ? [passwordError] : []" @click:append-inner="showPassword = !showPassword" @update:model-value="passwordError = null" />
+          <v-checkbox v-model="remember" label="Ghi nhớ đăng nhập" color="primary" density="compact" hide-details />
           <v-btn
             class="login-submit mt-5"
             type="submit"
@@ -88,7 +96,6 @@ async function submit() {
           </v-btn>
           <p v-if="submitting" class="submit-status" role="status">Đang xác thực tài khoản...</p>
         </v-form>
-        <!-- <p class="login-card__note">Giai đoạn hiện tại không yêu cầu mật khẩu. Khi tích hợp SSO, màn hình này sẽ được thay bằng luồng xác thực tập trung.</p> -->
       </v-card>
       <p class="login-footer">© {{ new Date().getFullYear() }} VNPT Gia Lai</p>
     </v-sheet>
