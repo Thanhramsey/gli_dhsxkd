@@ -30,6 +30,17 @@ Mỗi người dùng thuộc tối đa một nhóm vì `LEVEL_ROLE` là một c�
 | `GLI_MENU` | `MENU_ID`, `MENU_NAME`, `MENU_URL`, `MENU_CHA_ID`, `ORDER_INDEX`, `MENU_ICON`, `IS_HEADING` | Cây menu và đường dẫn chức năng |
 | `ONEBSS_NHOMBC_GLI` | `NHOMBC_ID`, `NHOM_BC`, `GHICHU` | Danh mục nhóm báo cáo |
 | `ONEBSS_BAOCAO_GLI` | `BAOCAO_ID`, `TEN_BC`, `STRING_SQL`, `TM1`–`TM7`, `RPT_VIEW`, `RPT_EXPORT`, `NHOMBC_ID`, `PROC_PK` | Cấu hình báo cáo và nguồn dữ liệu |
+| `TONGHOP_KPI_PSC` | `KPI`, `THANG`, `MA_DV`, `TEN_DV`, `BIEUDO`, `PSC_THANG_BC`, `PTM_THANG_BC`, `THUC_TANG_THANG_BC`, `PSC_LUY_KE`, `PTM_LUY_KE`, `TB_THUC_TANG_LK`, `NGUNG_PSC_LUY_KE`, `TYLE_NGUNG_PSC_LK`, `DIEM`, `XEP_HANG`, `NGAY_CAP_NHAT` | Tab Doanh thu PSC: số thuê bao và tỷ lệ ngưng PSC, không phải doanh thu tiền |
+| `TONGHOP_KPI_THU_NO` | `KPI`, `THANG`, `THANG_DULIEU`, `MA_DV`, `TEN_DV`, `BIEUDO`, `NO_TON`, `PHAT_SINH`, `TONG_NO`, `TRA_TON`, `TRA_PHATSINH`, `TONG_TRA`, `TYLE_THANHTOAN`, `TYLE_HOAN_THANH`, `DIEM`, `XEP_HANG`, `NGAY_CN` | Tab Doanh thu thu nợ: số tiền và tỷ lệ thanh toán |
+
+### Task10 — PSC và thu nợ giao ban v2
+
+- Người dùng đã xác nhận dùng đúng các chỉ tiêu của hai bảng hiện tại. Không ánh xạ thuê bao/tỷ lệ thành tiền hoặc tự tạo kế hoạch tháng/năm.
+- Hai nguồn dùng KPI hậu tố `_C3` và tháng báo cáo `THANG` (`YYYYMM`). Không áp dụng điều kiện `THANG_DULIEU = THANG` của `TONGHOP_KPI_ALL`.
+- Thu nợ có dữ liệu T−1; ví dụ tháng báo cáo 202610 có `THANG_DULIEU=20260901`. UI giữ bộ lọc 10/2026, ghi rõ dữ liệu 09/2026. Không tự lùi tháng truy vấn lần nữa.
+- Theo mỗi KPI + tháng + đơn vị, lấy bản cập nhật mới nhất (`NGAY_CAP_NHAT` ở PSC, `NGAY_CN` ở thu nợ). Bộ lọc đều dùng bind variables; tên bảng/cột lấy từ allowlist phía server.
+- Đơn vị toàn tỉnh mã `237`; dùng đúng dòng DB trả về, không cộng các địa bàn để thay thế. Giữ số 0, số âm điều chỉnh nợ và NULL theo nguồn. Tỷ lệ đã là phần trăm, không nhân thêm 100.
+- Kiểm tra DB ngày 01/12/2026: PSC có C4.1_C3 (Fiber), C4.2_C3 (MyTV), 10 tháng 01–10/2026; thu nợ có I2_C3, tháng 10/2026. Các KPI `_C3` mới tự xuất hiện khi có dữ liệu.
 
 ## Quy tắc ghi tài khoản
 

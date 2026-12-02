@@ -9,6 +9,8 @@ import { adaptChartOptionForTheme } from '../utils/chart-theme'
 import { kpiServiceColor } from '../utils/kpi-service-color'
 import KpiUnitMapDialog from '../components/KpiUnitMapDialog.vue'
 import PtmSubscriberDashboard from '../components/charts/PtmSubscriberDashboard.vue'
+import KpiOperatingDashboard from '../components/charts/KpiOperatingDashboard.vue'
+import type { KpiV2OperatingRow } from '../types/kpi'
 import type { KpiV2PtmSubscriberRow } from '../types/kpi'
 import '../plugins/echarts'
 
@@ -37,8 +39,10 @@ const pickerYear = ref(new Date().getFullYear())
 const pickerViewMode = ref<'month' | 'months' | 'year'>('months')
 const rows = ref<KpiV2Row[]>([])
 const reportGroup = ref<KpiV2Group>('actual')
+const operatingRows = ref<KpiV2OperatingRow[]>([])
+const isOperatingReport = computed(() => reportGroup.value === 'psc' || reportGroup.value === 'debt')
 const ptmUnitScope = ref<PtmUnitScope>('area')
-const reportGroupLabel = computed(() => reportGroup.value === 'maintenance' ? 'doanh thu duy trì' : reportGroup.value === 'ptm' ? 'doanh thu PTM' : 'doanh thu thực hiện')
+const reportGroupLabel = computed(() => ({ actual: 'doanh thu thực hiện', maintenance: 'doanh thu duy trì', ptm: 'doanh thu PTM', psc: 'doanh thu PSC', debt: 'doanh thu thu nợ' })[reportGroup.value])
 const subscriberRows = ref<KpiV2SubscriberRow[]>([])
 const ptmSubscriberRows = ref<KpiV2PtmSubscriberRow[]>([])
 const selectedSubscriberIndicator = ref('PTM')
@@ -77,7 +81,7 @@ const monthLabel = computed(() => month.value ? `tháng ${Number(month.value.sli
 const pickerLabel = computed(() => month.value ? `Tháng ${Number(month.value.slice(5))}/${month.value.slice(0, 4)}` : 'Chọn tháng')
 const kpis = computed(() => {
   const names = new Map<string, string>()
-  for (const row of rows.value) {
+  for (const row of isOperatingReport.value ? operatingRows.value : rows.value) {
     if (!names.has(row.kpi) || !names.get(row.kpi)) names.set(row.kpi, row.chartName.trim())
   }
   return [...names.entries()].sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true }))
@@ -129,7 +133,7 @@ function subscriberChangeColor(row: KpiV2SubscriberRow | undefined): string | un
 }
 const missingProvinceKpis = computed(() => kpis.value.filter(kpi => !provinceRows.value.some(row => row.kpi === kpi.code)))
 const unitRows = computed(() => rows.value.filter(row => row.unitCode !== provinceCode))
-const unitOptions = computed(() => [...new Map(unitRows.value.map(row => [row.unitCode, { title: row.unitName, value: row.unitCode }])).values()].sort((a, b) => a.title.localeCompare(b.title, 'vi')))
+const unitOptions = computed(() => [...new Map((isOperatingReport.value ? operatingRows.value.filter(row => row.unitCode !== provinceCode) : unitRows.value).map(row => [row.unitCode, { title: row.unitName, value: row.unitCode }])).values()].sort((a, b) => a.title.localeCompare(b.title, 'vi')))
 const unitRank = (row: KpiV2Row) => unitPeriod.value === 'cumulative' ? row.cumulativeRank : unitPeriod.value === 'annual' ? row.annualRank : row.rank
 const unitRankByCode = (code: string) => {
   const row = unitRows.value.find(item => item.unitCode === code && item.kpi === selectedKpi.value)
@@ -386,7 +390,7 @@ watch([scope, unitCode, selectedKpi, month, reportGroup, ptmUnitScope, trendRefr
   const version = ++trendVersion
   trendRows.value = []
   trendError.value = ''
-  if (scope.value !== 'unit' || !unitCode.value || !selectedKpi.value || !month.value) {
+  if (isOperatingReport.value || scope.value !== 'unit' || !unitCode.value || !selectedKpi.value || !month.value) {
     trendLoading.value = false
     return
   }
@@ -414,6 +418,7 @@ function selectMonth(selectedMonth: number) {
   if (month.value === nextMonth) return
   loadVersion += 1
   month.value = nextMonth
+  operatingRows.value = []
   rows.value = []
   subscriberRows.value = []
   loaded.value = false
@@ -443,12 +448,14 @@ async function load() {
     if (version !== loadVersion) return
     if (revenueResult.status === 'fulfilled') {
       rows.value = revenueResult.value.rows
+      operatingRows.value = revenueResult.value.operatingRows ?? []
       ptmSubscriberRows.value = revenueResult.value.subscriberRows ?? []
-      if (unitCode.value && !rows.value.some(row => row.unitCode === unitCode.value)) unitCode.value = null
+      if (unitCode.value && ![...rows.value, ...operatingRows.value].some(row => row.unitCode === unitCode.value)) unitCode.value = null
       else if (unitCode.value) trendRefresh.value += 1
     } else {
       error.value = getAuthErrorMessage(revenueResult.reason)
       rows.value = []
+      operatingRows.value = []
     }
     if (subscriberResult.status === 'fulfilled') subscriberRows.value = subscriberResult.value.rows
     else {
@@ -475,6 +482,7 @@ async function changeReportGroup(next: KpiV2Group) {
   if (next === reportGroup.value) return
   const version = ++loadVersion
   reportGroup.value = next
+  operatingRows.value = []
   selectedKpi.value = ''
   unitCode.value = null
   rows.value = []
@@ -529,6 +537,8 @@ onMounted(async () => {
         <v-tab value="actual">Doanh thu thực hiện</v-tab>
         <v-tab value="maintenance">Doanh thu duy trì</v-tab>
         <v-tab value="ptm">Doanh thu PTM</v-tab>
+        <v-tab value="psc">Doanh thu PSC</v-tab>
+        <v-tab value="debt">Doanh thu thu nợ</v-tab>
       </v-tabs>
       <div class="filters">
         <v-menu v-model="monthMenuOpen" :close-on-content-click="false">
@@ -540,11 +550,13 @@ onMounted(async () => {
         <v-text-field v-else model-value="Toàn tỉnh" label="Địa bàn" variant="outlined" density="compact" hide-details readonly />
         <v-select v-if="reportGroup === 'ptm'" :model-value="ptmUnitScope" :items="[{ title: 'Tất cả đơn vị', value: 'area' }, { title: 'TTVT', value: 'ttvt' }, { title: 'VNPT', value: 'vnpt' }]" label="Nhóm đơn vị" variant="outlined" density="compact" hide-details @update:model-value="changePtmUnitScope" />
         <v-btn color="primary" prepend-icon="mdi-database-search-outline" :loading="loading" :disabled="!month" @click="load">Lấy số liệu</v-btn>
-        <v-btn color="primary" variant="tonal" prepend-icon="mdi-map-marker-radius-outline" :disabled="!loaded || !unitRows.length || !!error" @click="mapDialogOpen = true">Bản đồ địa bàn</v-btn>
+        <v-btn color="primary" variant="tonal" prepend-icon="mdi-map-marker-radius-outline" :disabled="!loaded || !(isOperatingReport ? operatingRows.length : unitRows.length) || !!error" @click="mapDialogOpen = true">Bản đồ địa bàn</v-btn>
       </div>
       <v-alert v-if="error" class="mx-5 mb-4" type="error" variant="tonal">{{ error }}</v-alert>
-      <v-alert v-if="loaded && !rows.length && !error" class="mx-5 mb-4" type="info" variant="tonal">Chưa có dữ liệu {{ reportGroupLabel }} cho {{ monthLabel || 'tháng đã chọn' }}.</v-alert>
-      <template v-if="loaded && rows.length && !error">
+      <v-alert v-if="loaded && !rows.length && !operatingRows.length && !error" class="mx-5 mb-4" type="info" variant="tonal">Chưa có dữ liệu {{ reportGroupLabel }} cho {{ monthLabel || 'tháng đã chọn' }}.</v-alert>
+      <template v-if="loaded && (rows.length || operatingRows.length) && !error">
+        <KpiOperatingDashboard v-if="reportGroup === 'psc' || reportGroup === 'debt'" :rows="operatingRows" :group="reportGroup" :month="month" :scope="scope" :unit-code="unitCode" :selected-kpi="selectedKpi" @update:selected-kpi="selectedKpi = $event" @select-unit="unitCode = $event" />
+        <template v-else>
         <v-alert v-if="missingProvinceKpis.length" class="mx-5 mb-4" type="warning" variant="tonal" density="compact">API chưa trả dữ liệu {{ missingProvinceKpis.map(kpi => kpi.label).join(', ') }} cho {{ monthLabel }}. Các biểu đồ và dòng tổng chỉ tính trên KPI đã nhận được.</v-alert>
         <template v-if="scope === 'province'">
           <div class="province-charts">
@@ -675,9 +687,10 @@ onMounted(async () => {
         </template>
         <!-- Nguồn TONGHOP_KPI_ALL chưa có dữ liệu so sánh cùng kỳ. -->
         <PtmSubscriberDashboard v-if="reportGroup === 'ptm'" :rows="ptmSubscriberRows" :month="month" :scope="scope" :unit-code="unitCode" :selected-kpi="selectedKpi" @select-unit="unitCode = $event" />
+        </template>
       </template>
     </v-card>
-    <KpiUnitMapDialog v-model="mapDialogOpen" :rows="unitRows" :group="reportGroup" :unit-scope="ptmUnitScope" :months="months" :month="month" :selected-kpi="selectedKpi" :period="unitPeriod" :initial-unit-code="unitCode" />
+    <KpiUnitMapDialog v-model="mapDialogOpen" :rows="unitRows" :operating-rows="operatingRows" :group="reportGroup" :unit-scope="ptmUnitScope" :months="months" :month="month" :selected-kpi="selectedKpi" :period="unitPeriod" :initial-unit-code="unitCode" />
   </v-container>
 </template>
 

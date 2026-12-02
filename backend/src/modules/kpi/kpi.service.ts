@@ -9,6 +9,21 @@ import type { KpiV2Group, PtmUnitScope } from './kpi-v2-group-query.dto.js';
 const PACKAGE_NAME = 'NBH_CDS_NEW.MA_KPI_GLI_TONG';
 const PROCEDURE_NAME = 'TONG_HOP_KPI';
 const PTM_REVENUE_KPI = /^DTPTM_[A-Z0-9_]+$/;
+const OPERATING_SOURCES = {
+  psc: { table: 'NBH_CDS_NEW.TONGHOP_KPI_PSC', updated: 'NGAY_CAP_NHAT', fields: ['PTM_LUY_KE', 'PSC_LUY_KE', 'PTM_THANG_BC', 'PSC_THANG_BC', 'THUC_TANG_THANG_BC', 'TB_THUC_TANG_LK', 'NGUNG_PSC_LUY_KE', 'TYLE_NGUNG_PSC_LK', 'DIEM'] },
+  debt: { table: 'NBH_CDS_NEW.TONGHOP_KPI_THU_NO', updated: 'NGAY_CN', fields: ['NO_TON', 'PHAT_SINH', 'TONG_NO', 'TRA_TON', 'TRA_PHATSINH', 'TONG_TRA', 'TYLE_THANHTOAN', 'TYLE_HOAN_THANH', 'DIEM'] },
+} as const;
+
+export interface KpiV2OperatingRow {
+  kpi: string;
+  unitCode: string;
+  unitName: string;
+  chartName: string;
+  month: string;
+  dataMonth: string | null;
+  rank: number | null;
+  metrics: Record<string, number | null>;
+}
 const SNAPSHOT_KPI_CODES: Readonly<Record<string, string | undefined>> = {
   TONG_HOP_KPI_BRCD: 'F1.FIBER_C2',
   TONG_HOP_KPI_MYTV: 'F1.MYTV_C2',
@@ -171,6 +186,15 @@ export class KpiService {
   constructor(private readonly oracleService: OracleService) {}
 
   async v2Months(group: KpiV2Group = 'actual'): Promise<{ months: string[] }> {
+    if (group === 'psc' || group === 'debt') {
+      const rows = await this.oracleService.executeQuery<{ REPORT_MONTH: unknown }>(
+        `SELECT DISTINCT TRIM(THANG) AS REPORT_MONTH FROM ${OPERATING_SOURCES[group].table}
+          WHERE REGEXP_LIKE(TRIM(KPI), :kpiPattern)
+            AND REGEXP_LIKE(TRIM(THANG), '^20[0-9]{4}$') ORDER BY REPORT_MONTH DESC`,
+        { kpiPattern: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: '_C3$' } },
+      );
+      return { months: rows.map(row => String(row.REPORT_MONTH).trim()) };
+    }
     if (group === 'ptm') {
       const rows = await this.oracleService.executeQuery<{ REPORT_MONTH: unknown }>(
         `SELECT DISTINCT TRIM(TO_CHAR(THANG)) AS REPORT_MONTH
@@ -195,6 +219,9 @@ export class KpiService {
   }
 
   async v2Report(month: string, group: KpiV2Group = 'actual', unitScope: PtmUnitScope = 'area') {
+    if (group === 'psc' || group === 'debt') {
+      return { month, rows: [] as KpiV2Row[], operatingRows: await this.v2OperatingRows(group, month) };
+    }
     if (group === 'ptm') return this.v2PtmReport(month, unitScope);
     const snapshot = month.replace('-', '');
     const kpiPattern = group === 'maintenance' ? '_C3_DT$' : '_C3$';
@@ -242,6 +269,51 @@ export class KpiService {
         remainingAnnual: number(row.CON_LAI_NAM),
       })),
     };
+  }
+
+  private async v2OperatingRows(group: 'psc' | 'debt', month: string, trend?: { kpi: string; unitCode: string }): Promise<KpiV2OperatingRow[]> {
+    const source = OPERATING_SOURCES[group];
+    const reportMonth = month.replace('-', '');
+    const binds: oracledb.BindParameters = {
+      reportMonth: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: reportMonth },
+      kpiPattern: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: '_C3$' },
+    };
+    if (trend) {
+      binds.firstMonth = { dir: oracledb.BIND_IN, type: oracledb.STRING, val: `${reportMonth.slice(0, 4)}01` };
+      binds.kpi = { dir: oracledb.BIND_IN, type: oracledb.STRING, val: trend.kpi };
+      binds.unitCode = { dir: oracledb.BIND_IN, type: oracledb.STRING, val: trend.unitCode };
+    }
+    // Only identifiers from the server allowlist are interpolated; every filter is bound.
+    const result = await this.oracleService.executeQuery<Record<string, unknown>>(
+      `SELECT KPI, MA_DV, TEN_DV, BIEUDO, THANG, XEP_HANG,
+              ${group === 'debt' ? 'THANG_DULIEU' : 'NULL'} AS DATA_MONTH, ${source.fields.join(', ')}
+         FROM (
+           SELECT t.*, ROW_NUMBER() OVER (
+             PARTITION BY TRIM(KPI), TRIM(THANG), TRIM(MA_DV)
+             ORDER BY ${source.updated} DESC NULLS LAST
+           ) AS RN FROM ${source.table} t
+           WHERE REGEXP_LIKE(TRIM(KPI), :kpiPattern)
+             AND ${trend ? 'TRIM(THANG) BETWEEN :firstMonth AND :reportMonth AND TRIM(KPI) = :kpi AND TRIM(MA_DV) = :unitCode' : 'TRIM(THANG) = :reportMonth'}
+         ) WHERE RN = 1 ORDER BY THANG, KPI, MA_DV`, binds,
+    );
+    const number = (value: unknown): number | null => {
+      if (value == null || String(value).trim() === '') return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    return result.map(row => ({
+      kpi: String(row.KPI ?? '').trim(), unitCode: String(row.MA_DV ?? '').trim(),
+      unitName: String(row.TEN_DV ?? '').trim(), chartName: String(row.BIEUDO ?? '').trim(),
+      month: `${String(row.THANG).trim().slice(0, 4)}-${String(row.THANG).trim().slice(4, 6)}`,
+      dataMonth: row.DATA_MONTH ? String(row.DATA_MONTH).trim().slice(0, 6) : null,
+      rank: number(row.XEP_HANG),
+      metrics: Object.fromEntries(source.fields.map(field => [field, number(row[field])])),
+    }));
+  }
+
+  async v2OperatingTrend(input: { month: string; kpi: string; unitCode: string; group?: KpiV2Group }) {
+    if (input.group !== 'psc' && input.group !== 'debt') throw new BadRequestException('Nhóm báo cáo không hợp lệ');
+    return { month: input.month, rows: await this.v2OperatingRows(input.group, input.month, input) };
   }
 
   private async ptmAreaLookup(): Promise<Map<string, { code: string; name: string }>> {
@@ -398,6 +470,7 @@ export class KpiService {
   }
 
   async v2UnitTrend(input: { month: string; kpi: string; unitCode: string; group?: KpiV2Group; unitScope?: PtmUnitScope }): Promise<{ month: string; kpi: string; unitCode: string; rows: KpiV2TrendRow[] }> {
+    if (input.group === 'psc' || input.group === 'debt') throw new BadRequestException('Báo cáo PSC/thu nợ dùng /kpi/v2-operating-trend');
     if (input.group === 'ptm') return this.v2PtmUnitTrend(input);
     const reportMonth = input.month.replace('-', '');
     const firstMonth = `${reportMonth.slice(0, 4)}01`;

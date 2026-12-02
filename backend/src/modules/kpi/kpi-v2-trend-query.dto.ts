@@ -4,7 +4,7 @@ import type { KpiV2Group, PtmUnitScope } from './kpi-v2-group-query.dto.js';
 
 export class KpiV2TrendQueryDto extends KpiQueryDto {
   @IsOptional()
-  @IsIn(['actual', 'maintenance', 'ptm'])
+  @IsIn(['actual', 'maintenance', 'ptm', 'psc', 'debt'])
   group?: KpiV2Group;
 
   @IsOptional()

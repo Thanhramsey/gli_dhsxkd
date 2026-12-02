@@ -20,7 +20,15 @@ Tất cả response thành công được bọc theo `{ success, data, meta }`. 
 | `GET` | `/broadband/units` | Session | Danh mục `DONVI_ID`, `TEN_DV` từ bảng `DON_VI` |
 | `POST` | `/broadband/procedures/:key` | Session | Gọi một procedure báo cáo bằng khóa allowlist và bind variables |
 
-## Báo cáo băng rộng
+## Task10 — Doanh thu PSC và thu nợ trong giao ban v2
+
+- `GET /kpi/v2-months?group=psc` hoặc `group=debt`: các tháng `THANG` có KPI `_C3` từ bảng tương ứng.
+- `POST /kpi/v2-report` với `{ "month": "2026-10", "group": "psc" }` hoặc `group: "debt"`: trả `{ month, rows: [], operatingRows }`. Đây là số liệu tác nghiệp, không dùng các trường doanh thu/kế hoạch của `KpiV2Row`.
+- Mỗi `operatingRows` có `kpi`, `chartName`, `unitCode`, `unitName`, `month` (`YYYY-MM`), `dataMonth` (`YYYYMM` hoặc null), `rank`, `metrics`. `metrics` giữ tên cột số của bảng nguồn; tỷ lệ đã ở đơn vị %, số tiền giữ đồng ở API và hiển thị triệu đồng trên UI.
+- `POST /kpi/v2-operating-trend` với `{ "month": "2026-10", "group": "debt", "kpi": "I2_C3", "unitCode": "237.301" }`: trả `{ month, rows }` theo cấu trúc operatingRows, từ tháng 1 đến tháng báo cáo. Không tự bù tháng trống bằng 0. Endpoint cũ `/kpi/v2-unit-trend` không nhận hai nhóm này để tránh đọc nhầm `TONGHOP_KPI_ALL`.
+- Bộ lọc/thẻ số liệu/biểu đồ/bảng theo layout giao ban v2. Biểu đồ cấp 2 xếp theo XEP_HANG, hiển thị DIEM và hạng; bấm đơn vị xem diễn biến, bấm lại quay về tất cả. Popup Bản đồ địa bàn dùng chung ranh giới, lọc tháng/KPI/số liệu; hover hiển thị số liệu, điểm, hạng. Màu xếp hạng dùng chung với biểu đồ; PSC không tự tạo kế hoạch hay đổi số thuê bao thành doanh thu.
+
+## Báo cáo băng rộng (tham số)
 
 Body của `POST /broadband/procedures/:key`:
 

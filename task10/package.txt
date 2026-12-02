@@ -1,0 +1,7 @@
+Tạo thêm 2 tab doanh thu trong DL giao ban v2
+Với 
+SELECT * FROM tonghop_kpi_psc => Doanh thu PSC ( Kpi có hậu tố _C3) , lấy dữ liệu theo KPI và THANG
+SELECT * FROM tonghop_kpi_thu_no => Doanh thu thu nợ ( Kpi có hậu tố _C3), lấy dữ liệu theo KPI và THANG (thêm note là dữ liệu tháng T-1)
+
+- Các selec tháng báo các , địa bàn cấp , địa bàn như tab "Doanh thu thực hiện"
+- Lưu ý phải giữ thiết kế như các tab doanh thu khác cho đồng nhất, có hiển thị số liệu lên biểu đồ như các tab doanh thu khác

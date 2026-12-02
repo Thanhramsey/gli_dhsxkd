@@ -7,6 +7,7 @@ import {
   LegendComponent,
   MarkLineComponent,
   TooltipComponent,
+  TitleComponent,
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LabelLayout } from 'echarts/features'
@@ -24,5 +25,6 @@ use([
   LegendComponent,
   MarkLineComponent,
   TooltipComponent,
+  TitleComponent,
   DataZoomComponent,
 ])

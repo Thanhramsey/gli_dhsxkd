@@ -1,8 +1,13 @@
 import { http } from './http'
+import type { KpiV2OperatingRow } from '../types/kpi'
 import type { ApiResponse } from '../types/api'
 import type { KpiMaintenance, KpiPsc, KpiPscProcedure, KpiSummary, KpiTrend, KpiTrendProcedure, KpiSubscriberMovement, KpiFiberDevelopment, KpiFiberPsc, KpiV2Report, KpiV2UnitTrend, KpiV2SubscriberReport, KpiV2Group, PtmUnitScope } from '../types/kpi'
 
 export const kpiApi = {
+  async v2OperatingTrend(month: string, kpi: string, unitCode: string, group: 'psc' | 'debt'): Promise<KpiV2OperatingRow[]> {
+    const response = await http.post<ApiResponse<{ rows: KpiV2OperatingRow[] }>>('/kpi/v2-operating-trend', { month, kpi, unitCode, group }, { timeout: 120_000 })
+    return response.data.data.rows
+  },
   async v2Months(group: KpiV2Group = 'actual'): Promise<string[]> {
     const response = await http.get<ApiResponse<{ months: string[] }>>('/kpi/v2-months', { params: { group } })
     return response.data.data.months

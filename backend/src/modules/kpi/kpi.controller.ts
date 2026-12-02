@@ -39,6 +39,12 @@ export class KpiController {
     return this.service.v2UnitTrend(input);
   }
 
+  @Post('v2-operating-trend')
+  @ApiOperation({ summary: 'Diễn biến PSC/thu nợ của đơn vị theo THANG' })
+  v2OperatingTrend(@Body() input: KpiV2TrendQueryDto) {
+    return this.service.v2OperatingTrend(input);
+  }
+
   @Get('latest-month')
   @ApiOperation({ summary: 'Tháng có dữ liệu KPI gần nhất' })
   latestMonth(@Query('procedure') procedure?: string) {

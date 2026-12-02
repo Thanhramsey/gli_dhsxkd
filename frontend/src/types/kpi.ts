@@ -51,7 +51,7 @@ export interface KpiFiberPsc {
 }
 
 export type KpiV2Code = string
-export type KpiV2Group = 'actual' | 'maintenance' | 'ptm'
+export type KpiV2Group = 'actual' | 'maintenance' | 'ptm' | 'psc' | 'debt'
 export type PtmUnitScope = 'area' | 'ttvt' | 'vnpt'
 
 export interface KpiV2Row {
@@ -76,6 +76,18 @@ export interface KpiV2Report {
   month: string
   rows: KpiV2Row[]
   subscriberRows?: KpiV2PtmSubscriberRow[]
+  operatingRows?: KpiV2OperatingRow[]
+}
+
+export interface KpiV2OperatingRow {
+  kpi: string
+  unitCode: string
+  unitName: string
+  chartName: string
+  month: string
+  dataMonth: string | null
+  rank: number | null
+  metrics: Record<string, number | null>
 }
 
 export interface KpiV2PtmSubscriberRow {
