@@ -3,6 +3,33 @@ import { OracleService } from '../../database/oracle.service.js';
 import { KpiService } from './kpi.service.js';
 
 describe('KpiService.v2Report', () => {
+  it.each(['area', 'ttvt', 'vnpt'] as const)('groups PTM revenue contribution without province or subscriber double counting for %s', async unitScope => {
+    const executeQuery = vi.fn().mockResolvedValue([
+      { UNIT_GROUP: 'TTVT', UNIT_CODE: '1', AREA_ID: '101', AREA_NAME: 'An Khê' },
+      { UNIT_GROUP: 'VNPT', UNIT_CODE: 'A1', AREA_ID: '101', AREA_NAME: 'An Khê' },
+    ]);
+    const executeProcedure = vi.fn().mockResolvedValue({ outBinds: { RSOUT: [
+      ...['DTPTM_FIBER', 'DTPTM_NEW'].flatMap((MA_KPI, index) => [
+        { MA_KPI, NHOM_DVI: 'TTVT', MA_DV: '1', THUCHIEN_THANG: index ? 10 : 100 },
+        { MA_KPI, NHOM_DVI: 'VNPT', MA_DV: 'A1', THUCHIEN_THANG: index ? 20 : 200 },
+        { MA_KPI, NHOM_DVI: 'TTCSKH', MA_DV: '1', THUCHIEN_THANG: index ? 3 : 30 },
+        { MA_KPI, NHOM_DVI: 'TTKDGP', MA_DV: '1', THUCHIEN_THANG: index ? 4 : 40 },
+        { MA_KPI, NHOM_DVI: 'TOANTINH', MA_DV: '237', THUCHIEN_THANG: 99999 },
+      ]),
+      { MA_KPI: 'SLPTM_FIBER', NHOM_DVI: 'TTVT', MA_DV: '1', THUCHIEN_THANG: 1000000 },
+    ] } });
+    const report = await new KpiService({ executeQuery, executeProcedure } as unknown as OracleService).v2Report('2026-10', 'ptm', unitScope);
+    expect(report).toMatchObject({ ptmUnitContributions: [
+      { unitGroup: 'TTVT', monthlyRevenue: unitScope === 'vnpt' ? 0 : 110 },
+      { unitGroup: 'VNPT', monthlyRevenue: unitScope === 'ttvt' ? 0 : 220 },
+      { unitGroup: 'OTHER', monthlyRevenue: unitScope === 'area' ? 77 : 0 },
+    ] });
+    if (!('ptmUnitContributions' in report)) throw new Error('PTM contribution is missing');
+    expect(report.ptmUnitContributions!.reduce((sum, item) => sum + (item.monthlyRevenue ?? 0), 0))
+      .toBe(report.rows.filter(row => row.unitCode === '237').reduce((sum, row) => sum + (row.monthlyRevenue ?? 0), 0));
+    expect(executeProcedure).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps TTCSKH and TTKDGP as independent PTM units and includes them in province totals', async () => {
     const executeQuery = vi.fn().mockResolvedValue([
       { UNIT_GROUP: 'TTVT', UNIT_CODE: '1', AREA_ID: '101', AREA_NAME: 'An Khê' },

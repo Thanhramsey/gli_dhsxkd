@@ -77,6 +77,12 @@ export interface KpiV2Report {
   rows: KpiV2Row[]
   subscriberRows?: KpiV2PtmSubscriberRow[]
   operatingRows?: KpiV2OperatingRow[]
+  ptmUnitContributions?: KpiV2PtmUnitContribution[]
+}
+
+export interface KpiV2PtmUnitContribution {
+  unitGroup: 'TTVT' | 'VNPT' | 'OTHER'
+  monthlyRevenue: number | null
 }
 
 export interface KpiV2OperatingRow {

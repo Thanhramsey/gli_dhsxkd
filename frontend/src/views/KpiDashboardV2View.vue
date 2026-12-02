@@ -11,7 +11,7 @@ import KpiUnitMapDialog from '../components/KpiUnitMapDialog.vue'
 import PtmSubscriberDashboard from '../components/charts/PtmSubscriberDashboard.vue'
 import KpiOperatingDashboard from '../components/charts/KpiOperatingDashboard.vue'
 import type { KpiV2OperatingRow } from '../types/kpi'
-import type { KpiV2PtmSubscriberRow } from '../types/kpi'
+import type { KpiV2PtmSubscriberRow, KpiV2PtmUnitContribution } from '../types/kpi'
 import '../plugins/echarts'
 
 type AmountKey = 'monthlyRevenue' | 'monthlyPlan' | 'cumulativeRevenue' | 'cumulativePlan' | 'annualPlan' | 'monthlyChange' | 'remainingAnnual'
@@ -45,6 +45,7 @@ const ptmUnitScope = ref<PtmUnitScope>('area')
 const reportGroupLabel = computed(() => ({ actual: 'doanh thu thực hiện', maintenance: 'doanh thu duy trì', ptm: 'doanh thu PTM', psc: 'doanh thu PSC', debt: 'doanh thu thu nợ' })[reportGroup.value])
 const subscriberRows = ref<KpiV2SubscriberRow[]>([])
 const ptmSubscriberRows = ref<KpiV2PtmSubscriberRow[]>([])
+const ptmUnitContributions = ref<KpiV2PtmUnitContribution[]>([])
 const selectedSubscriberIndicator = ref('PTM')
 const subscriberLoading = ref(false)
 const subscriberError = ref('')
@@ -199,9 +200,18 @@ const provinceTotal = computed(() => {
     cumulativeRate: rate(cumulativeRevenue, cumulativePlan),
     annualRate: rate(cumulativeRevenue, annualPlan) }
 })
+function provinceServiceLabel(code: string, fallback: string): string {
+  if (reportGroup.value !== 'ptm') return fallback
+  const key = code.toUpperCase()
+  if (/(?:^|_)MYTV(?:FIX)?(?:_|$)/.test(key)) return 'MyTV'
+  if (/(?:^|_)FIBER(?:_|$)/.test(key)) return 'Fiber'
+  if (/(?:^|_)(?:CAMERA|CAM)(?:_|$)/.test(key)) return 'Camera'
+  if (/(?:^|_)MESH(?:_|$)/.test(key)) return 'Mesh'
+  return fallback.replace(/^Phát triển mới\s+/i, '')
+}
 const provinceShares = computed(() => kpis.value.flatMap(kpi => {
   const value = provinceRows.value.find(row => row.kpi === kpi.code)?.monthlyRevenue
-  return value == null ? [] : [{ ...kpi, value }]
+  return value == null ? [] : [{ ...kpi, label: provinceServiceLabel(kpi.code, kpi.label), value }]
 }).sort((a, b) => b.value - a.value))
 const sharePercent = (value: number) => percent(provinceTotal.value.monthlyRevenue && provinceTotal.value.monthlyRevenue > 0
   ? value / provinceTotal.value.monthlyRevenue * 100 : null)
@@ -238,6 +248,24 @@ const shareOption = computed(() => adaptChartOptionForTheme({
     itemStyle: { borderRadius: 5, borderWidth: 3, borderColor: theme.global.current.value.dark ? '#1a2937' : '#fff' },
     label: { show: false },
     data: provinceShares.value.map(item => ({ name: item.label, value: item.value, itemStyle: { color: item.color } })),
+  }],
+}, theme.global.current.value.dark))
+
+const ptmContributionGroups = computed(() => [
+  { key: 'TTVT', label: 'TTVT', color: '#1674c6' },
+  { key: 'VNPT', label: 'VNPT', color: '#16a6a0' },
+  { key: 'OTHER', label: 'Khác', color: '#e99a28' },
+].map(item => ({ ...item, value: ptmUnitContributions.value.find(row => row.unitGroup === item.key)?.monthlyRevenue ?? null })))
+const ptmContributionTotal = computed(() => ptmContributionGroups.value.every(item => item.value != null)
+  ? ptmContributionGroups.value.reduce((total, item) => total + item.value!, 0) : null)
+const hasPtmContributions = computed(() => ptmContributionTotal.value != null && ptmContributionTotal.value > 0 && ptmContributionGroups.value.every(item => item.value != null && item.value >= 0))
+const ptmContributionPercent = (value: number | null) => value != null && ptmContributionTotal.value != null && ptmContributionTotal.value > 0 ? percent(value / ptmContributionTotal.value * 100) : '—'
+const ptmContributionOption = computed(() => adaptChartOptionForTheme({
+  tooltip: { ...chartTooltipStyle.value, trigger: 'item', formatter: ({ name, value, percent: share }: { name: string; value: number; percent: number }) => `${name}<br/>${money(value)} triệu đồng · ${nf.format(share)}%` },
+  legend: { show: false },
+  series: [{ type: 'pie', radius: ['53%', '78%'], center: ['50%', '50%'], label: { show: false },
+    itemStyle: { borderRadius: 5, borderWidth: 3, borderColor: theme.global.current.value.dark ? '#1a2937' : '#fff' },
+    data: ptmContributionGroups.value.filter(item => item.value != null && item.value > 0).map(item => ({ name: item.label, value: item.value, itemStyle: { color: item.color } })),
   }],
 }, theme.global.current.value.dark))
 
@@ -290,14 +318,15 @@ function selectSubscriberUnitFromChart(event: { dataIndex?: number }) {
 }
 
 const annualProgressOption = computed(() => {
-  const source = kpis.value.map(kpi => ({ ...kpi, row: provinceRows.value.find(row => row.kpi === kpi.code) }))
+  const compact = reportGroup.value === 'ptm'
+  const source = kpis.value.map(kpi => ({ ...kpi, label: provinceServiceLabel(kpi.code, kpi.label), row: provinceRows.value.find(row => row.kpi === kpi.code) }))
   return adaptChartOptionForTheme({
     tooltip: { ...chartTooltipStyle.value, trigger: 'axis', axisPointer: chartAxisPointer.value, formatter: (items: Array<{ dataIndex: number }>) => {
       const item = source[items[0]?.dataIndex ?? -1]
       return item ? `${item.title}<br/>TH lũy kế: ${billions(item.row?.cumulativeRevenue)}<br/>KH năm: ${billions(item.row?.annualPlan)}<br/>Hoàn thành: ${percent(rate(item.row?.cumulativeRevenue ?? null, item.row?.annualPlan ?? null))}<br/>So với KH năm: ${annualGapWithUnit(item.row?.remainingAnnual)}` : ''
     } },
-    grid: { left: 150, right: 105, top: 38, bottom: 43 },
-    xAxis: { type: 'value', min: 0, max: (range: { max: number }) => Math.max(110, Math.ceil(range.max / 10) * 10), axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#e8eef3' } } },
+    grid: { left: compact ? 75 : 150, right: compact ? 135 : 105, top: 38, bottom: 43 },
+    xAxis: { type: 'value', min: 0, max: compact ? 100 : (range: { max: number }) => Math.max(110, Math.ceil(range.max / 10) * 10), axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#e8eef3' } } },
     yAxis: { type: 'category', inverse: true, data: source.map(item => item.label), axisTick: { show: false }, axisLabel: { width: 136, overflow: 'truncate' } },
     series: [
       { type: 'bar', barWidth: 30, silent: true, z: 1, tooltip: { show: false },
@@ -306,8 +335,12 @@ const annualProgressOption = computed(() => {
       },
       { type: 'bar', barWidth: 30, barGap: '-100%', z: 2, data: source.map(item => {
         const value = rate(item.row?.cumulativeRevenue ?? null, item.row?.annualPlan ?? null)
-        return { value, itemStyle: { color: rateColor(value), borderRadius: [0, 5, 5, 0] } }
-      }), label: { show: true, position: 'right', formatter: ({ value }: { value: number | null }) => percent(value) },
+        return { value: compact && value != null ? Math.max(0, Math.min(value, 100)) : value, itemStyle: { color: rateColor(value), borderRadius: [0, 5, 5, 0] } }
+      }), label: { show: true, position: 'right', formatter: ({ dataIndex }: { dataIndex: number }) => {
+        const row = source[dataIndex]?.row
+        const completion = rate(row?.cumulativeRevenue ?? null, row?.annualPlan ?? null)
+        return `${percent(completion)}${compact && completion != null && completion > 100 ? ' · Vượt' : ''}`
+      } },
       markLine: { silent: true, symbol: 'none',
         label: { show: true, position: 'end', formatter: '', color: theme.global.current.value.dark ? '#9fc8df' : '#527c98', fontSize: 11, fontWeight: 600, distance: 5 },
         lineStyle: { color: theme.global.current.value.dark ? '#7294aa' : '#8eaabc', type: 'solid', width: 1.5 },
@@ -419,6 +452,7 @@ function selectMonth(selectedMonth: number) {
   loadVersion += 1
   month.value = nextMonth
   operatingRows.value = []
+  ptmUnitContributions.value = []
   rows.value = []
   subscriberRows.value = []
   loaded.value = false
@@ -450,12 +484,14 @@ async function load() {
       rows.value = revenueResult.value.rows
       operatingRows.value = revenueResult.value.operatingRows ?? []
       ptmSubscriberRows.value = revenueResult.value.subscriberRows ?? []
+      ptmUnitContributions.value = revenueResult.value.ptmUnitContributions ?? []
       if (unitCode.value && ![...rows.value, ...operatingRows.value].some(row => row.unitCode === unitCode.value)) unitCode.value = null
       else if (unitCode.value) trendRefresh.value += 1
     } else {
       error.value = getAuthErrorMessage(revenueResult.reason)
       rows.value = []
       operatingRows.value = []
+      ptmUnitContributions.value = []
     }
     if (subscriberResult.status === 'fulfilled') subscriberRows.value = subscriberResult.value.rows
     else {
@@ -482,6 +518,7 @@ async function changeReportGroup(next: KpiV2Group) {
   if (next === reportGroup.value) return
   const version = ++loadVersion
   reportGroup.value = next
+  ptmUnitContributions.value = []
   operatingRows.value = []
   selectedKpi.value = ''
   unitCode.value = null
@@ -559,9 +596,9 @@ onMounted(async () => {
         <template v-else>
         <v-alert v-if="missingProvinceKpis.length" class="mx-5 mb-4" type="warning" variant="tonal" density="compact">API chưa trả dữ liệu {{ missingProvinceKpis.map(kpi => kpi.label).join(', ') }} cho {{ monthLabel }}. Các biểu đồ và dòng tổng chỉ tính trên KPI đã nhận được.</v-alert>
         <template v-if="scope === 'province'">
-          <div class="province-charts">
+          <div class="province-charts" :class="{ 'ptm-province-charts': reportGroup === 'ptm' }">
             <v-card class="chart-card share-card" elevation="0">
-              <h2>Tỷ trọng {{ reportGroupLabel }} {{ monthLabel }}</h2>
+              <div class="province-chart-heading"><h2>Tỷ trọng {{ reportGroupLabel }} {{ monthLabel }}</h2><p v-if="reportGroup === 'ptm'">Cơ cấu theo dịch vụ</p></div>
               <div class="pie-visual"><VChart class="pie-chart" :option="shareOption" autoresize /><div class="pie-center"><span>Tổng {{ reportGroupLabel }}</span><strong>{{ billions(provinceTotal.monthlyRevenue) }}</strong></div></div>
               <div class="share-list" aria-label="Cơ cấu doanh thu theo dịch vụ">
                 <div v-for="item in provinceShares" :key="item.code" class="share-entry">
@@ -571,7 +608,17 @@ onMounted(async () => {
                 </div>
               </div>
             </v-card>
-            <v-card class="chart-card" elevation="0"><h2>Tiến độ {{ reportGroupLabel }} năm {{ month.slice(0, 4) }}</h2><p>Thực hiện lũy kế so với kế hoạch năm · {{ kpis.length }} chỉ tiêu</p><VChart v-if="provinceRows.some(row => row.annualPlan != null && row.annualPlan > 0)" class="progress-chart" :style="{ height: `${Math.max(305, kpis.length * 55 + 90)}px` }" :option="annualProgressOption" autoresize /><v-alert v-else class="mt-8" type="info" variant="tonal" density="compact">Chưa có kế hoạch năm cho nhóm chỉ tiêu này.</v-alert></v-card>
+            <v-card v-if="reportGroup === 'ptm'" class="chart-card share-card ptm-contribution-card" elevation="0">
+              <div class="province-chart-heading"><h2>Đóng góp doanh thu PTM theo nhóm đơn vị</h2><p>{{ monthLabel }} · TTVT / VNPT / Khác</p></div>
+              <div v-if="hasPtmContributions" class="pie-visual"><VChart class="pie-chart" :option="ptmContributionOption" autoresize /><div class="pie-center"><span>Tổng doanh thu PTM</span><strong>{{ billions(ptmContributionTotal) }}</strong></div></div>
+              <v-alert v-else class="my-6" type="info" variant="tonal" density="compact">Chưa có số liệu đóng góp phù hợp để hiển thị biểu đồ tròn.</v-alert>
+              <div class="share-list ptm-contribution-list"><div v-for="item in ptmContributionGroups" :key="item.key" class="share-entry"><i class="share-swatch" :style="{ backgroundColor: item.color }" /><span class="share-name">{{ item.label }}<small>{{ money(item.value) }} triệu đồng</small></span><strong class="share-percent">{{ ptmContributionPercent(item.value) }}</strong></div></div>
+            </v-card>
+            <v-card class="chart-card annual-progress-card" elevation="0">
+              <h2>Tiến độ {{ reportGroupLabel }} năm {{ month.slice(0, 4) }}</h2><p>Thực hiện lũy kế so với kế hoạch năm · {{ kpis.length }} chỉ tiêu</p>
+              <VChart v-if="provinceRows.some(row => row.annualPlan != null && row.annualPlan > 0)" class="progress-chart" :style="reportGroup === 'ptm' ? { minHeight: `${Math.max(330, kpis.length * 60 + 70)}px` } : { height: `${Math.max(305, kpis.length * 55 + 90)}px` }" :option="annualProgressOption" autoresize />
+              <v-alert v-else class="mt-8" type="info" variant="tonal" density="compact">Chưa có kế hoạch năm cho nhóm chỉ tiêu này.</v-alert>
+            </v-card>
           </div>
           <section class="report-section">
             <div class="section-heading"><h2>1. BÁO CÁO {{ reportGroupLabel.toLocaleUpperCase('vi-VN') }} TOÀN TỈNH</h2><small>{{ monthLabel }} · đơn vị: triệu đồng</small></div>
@@ -695,6 +742,9 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.ptm-province-charts .annual-progress-card{display:flex;flex-direction:column}.ptm-province-charts .annual-progress-card .progress-chart{flex:1 1 auto;height:auto}
+.ptm-province-charts .share-card .province-chart-heading{height:64px;display:flex;flex-direction:column;justify-content:center}.ptm-province-charts .share-card .province-chart-heading h2{line-height:1.4}.ptm-province-charts .share-card .pie-visual{width:min(100%,285px);height:285px;margin:4px auto 8px}.ptm-province-charts .share-card .pie-chart{height:285px;width:100%}
+.province-charts.ptm-province-charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr)}.ptm-contribution-list{grid-template-columns:repeat(2,minmax(0,1fr))}.ptm-contribution-card .share-entry{min-height:48px}.ptm-contribution-card h2{line-height:1.4}@media(max-width:1400px){.province-charts.ptm-province-charts{grid-template-columns:repeat(2,minmax(0,1fr))}.ptm-province-charts .annual-progress-card{grid-column:1/-1}}@media(max-width:850px){.province-charts.ptm-province-charts{grid-template-columns:1fr}}
 .unit-legend .legend-line{border-top-style:dashed}
 .unit-chart-heading{position:relative;min-height:36px;padding:4px 140px}.unit-chart-heading h2{text-align:center}.unit-chart-heading :deep(.v-btn){position:absolute;right:0;top:0}@media(max-width:800px){.unit-chart-heading{padding:4px 0}.unit-chart-heading :deep(.v-btn){position:static;display:flex;margin:10px auto 0}}
 .report-group-tabs{padding:0 20px;border-bottom:1px solid rgba(var(--v-border-color),.18);background:color-mix(in srgb,rgb(var(--v-theme-primary)) 2%,rgb(var(--v-theme-surface)));--v-tabs-height:50px}

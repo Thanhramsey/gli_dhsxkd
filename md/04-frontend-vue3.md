@@ -112,6 +112,8 @@ export const useDashboardStore = defineStore('dashboard', {
 
 ## Filter dùng chung
 
+- Báo cáo Viễn thông tỉnh tab PTM: hai biểu đồ tròn dùng cùng vùng tiêu đề cao 64px và khung hình 285px để ngang tâm, cùng kích thước. Chú thích dịch vụ rút gọn Fiber/MyTV/Camera/Mesh nhưng giữ tên KPI đầy đủ trong dữ liệu và tooltip. Thanh tiến độ năm dùng nền đến 100%, độ dài thanh dừng ở 100%; nhãn và tooltip luôn giữ tỷ lệ thực tế, thêm “Vượt” khi lớn hơn 100%. Không lấy giá trị đã giới hạn để tính số liệu báo cáo. Các tab doanh thu khác giữ cách thể hiện hiện có.
+
 - Xây `FilterBar.vue` tái sử dụng cho các dashboard (khoảng ngày, phòng ban...), emit sự kiện `@apply` để view
   gọi store fetch lại dữ liệu — tránh mỗi dashboard tự viết logic filter riêng.
 

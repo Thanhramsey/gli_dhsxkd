@@ -9,6 +9,7 @@ import type { KpiV2Group, PtmUnitScope } from './kpi-v2-group-query.dto.js';
 const PACKAGE_NAME = 'NBH_CDS_NEW.MA_KPI_GLI_TONG';
 const PROCEDURE_NAME = 'TONG_HOP_KPI';
 const PTM_REVENUE_KPI = /^DTPTM_[A-Z0-9_]+$/;
+const PTM_UNIT_GROUPS = ['TTVT', 'VNPT', 'TTCSKH', 'TTKDGP'];
 const OPERATING_SOURCES = {
   psc: { table: 'NBH_CDS_NEW.TONGHOP_KPI_PSC', updated: 'NGAY_CAP_NHAT', fields: ['PTM_LUY_KE', 'PSC_LUY_KE', 'PTM_THANG_BC', 'PSC_THANG_BC', 'THUC_TANG_THANG_BC', 'TB_THUC_TANG_LK', 'NGUNG_PSC_LUY_KE', 'TYLE_NGUNG_PSC_LK', 'DIEM'] },
   debt: { table: 'NBH_CDS_NEW.TONGHOP_KPI_THU_NO', updated: 'NGAY_CN', fields: ['NO_TON', 'PHAT_SINH', 'TONG_NO', 'TRA_TON', 'TRA_PHATSINH', 'TONG_TRA', 'TYLE_THANHTOAN', 'TYLE_HOAN_THANH', 'DIEM'] },
@@ -345,7 +346,7 @@ export class KpiService {
     for (const item of source) {
       const group = item.unitGroup.toUpperCase();
       const standalone = ['TTCSKH', 'TTKDGP'].includes(group);
-      if (!pattern.test(item.kpi.toUpperCase()) || !['TTVT', 'VNPT', 'TTCSKH', 'TTKDGP'].includes(group)) continue;
+      if (!pattern.test(item.kpi.toUpperCase()) || !PTM_UNIT_GROUPS.includes(group)) continue;
       if (unitScope !== 'area' && group !== unitScope.toUpperCase()) continue;
       const area = standalone
         ? { code: `${group}:${item.unitCode}`, name: item.unitName || group }
@@ -418,7 +419,17 @@ export class KpiService {
       }
       return [...provinces, ...areas];
     };
-    return { month, rows: buildRows(PTM_REVENUE_KPI),
+    const ptmUnitContributions = (['TTVT', 'VNPT', 'OTHER'] as const).map(unitGroup => {
+      const members = report.rows.filter(row => {
+        const group = row.unitGroup.toUpperCase();
+        return PTM_REVENUE_KPI.test(row.kpi.toUpperCase()) && PTM_UNIT_GROUPS.includes(group)
+          && (unitScope === 'area' || group === unitScope.toUpperCase())
+          && (unitGroup === 'OTHER' ? group !== 'TTVT' && group !== 'VNPT' : group === unitGroup);
+      });
+      const values = members.map(row => row.actual).filter((value): value is number => value != null);
+      return { unitGroup, monthlyRevenue: members.length && !values.length ? null : values.reduce((total, value) => total + value, 0) };
+    });
+    return { month, rows: buildRows(PTM_REVENUE_KPI), ptmUnitContributions,
       subscriberRows: buildRows(/^SLPTM_[A-Z0-9_]+$/).map(row => ({
         kpi: row.kpi, unitCode: row.unitCode, unitName: row.unitName, chartName: row.chartName,
         isTerritory: row.isTerritory,

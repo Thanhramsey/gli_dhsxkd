@@ -63,6 +63,8 @@ Các API sau yêu cầu session. Trường `group` nhận `actual`, `maintenance
 
 Response `/kpi/v2-report` với `group: "ptm"` có thêm `subscriberRows` gồm các KPI `SLPTM_*`: `kpi`, `unitCode`, `unitName`, `chartName`, `monthlyCount`, `previousCount`, `change`, `cumulativeCount`. Các số này tính theo thuê bao, không chia cho triệu/tỷ. Giữ `null` khi thiếu dữ liệu; `change` là tháng báo cáo trừ tháng liền trước.
 
+Response PTM có thêm `ptmUnitContributions: [{ unitGroup: "TTVT" | "VNPT" | "OTHER", monthlyRevenue: number | null }]` cho biểu đồ đóng góp nhóm đơn vị ở báo cáo Viễn thông tỉnh. Chỉ cộng THUCHIEN_THANG của các KPI DTPTM_* trong cùng phạm vi unitScope; OTHER gồm TTCSKH và TTKDGP theo phạm vi báo cáo hiện tại. Không cộng dòng TOANTINH, không cộng SLPTM_*; tổng ba nhóm khớp tổng monthlyRevenue của các dòng toàn tỉnh đang hiển thị. Dữ liệu lấy trước khi gộp TTVT + VNPT thành địa bàn và dùng lại kết quả proc hiện có, không gọi thêm proc. Biểu đồ cập nhật theo tháng/nhóm đơn vị, hiển thị tiền và tỷ trọng với ba màu nhóm cố định; các tab khác giữ bố cục cũ.
+
 `subscriberRows` còn trả `monthlyPlan`, `annualPlan` từ proc sau khi gom đơn vị. Giao diện sản lượng dùng biểu đồ hai thanh ghép so sánh tháng trước (cam vàng) và tháng báo cáo (xanh VNPT), cùng bảng tháng trước, tháng báo cáo, tăng/giảm, thực hiện lũy kế; sắp theo sản lượng tháng giảm dần.
 
 Phạm vi PTM `area` bao gồm cả `TTCSKH`, `TTKDGP` dưới dạng đơn vị riêng. Các dòng này có `unitCode` dạng `TTCSKH:MA_DV` / `TTKDGP:MA_DV`, `isTerritory: false` trong cả `rows` và `subscriberRows`; không hiển thị trên bản đồ vùng. Dùng nguyên `unitCode` đó khi gọi `/kpi/v2-unit-trend`.
