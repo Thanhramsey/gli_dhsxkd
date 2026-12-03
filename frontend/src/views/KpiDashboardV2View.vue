@@ -42,7 +42,7 @@ const reportGroup = ref<KpiV2Group>('actual')
 const operatingRows = ref<KpiV2OperatingRow[]>([])
 const isOperatingReport = computed(() => reportGroup.value === 'psc' || reportGroup.value === 'debt')
 const ptmUnitScope = ref<PtmUnitScope>('area')
-const reportGroupLabel = computed(() => ({ actual: 'doanh thu thực hiện', maintenance: 'doanh thu duy trì', ptm: 'doanh thu PTM', psc: 'doanh thu PSC', debt: 'doanh thu thu nợ' })[reportGroup.value])
+const reportGroupLabel = computed(() => ({ actual: 'doanh thu thực hiện', maintenance: 'doanh thu duy trì', ptm: 'doanh thu PTM', psc: 'thuê bao PSC', debt: 'doanh thu thu nợ' })[reportGroup.value])
 const subscriberRows = ref<KpiV2SubscriberRow[]>([])
 const ptmSubscriberRows = ref<KpiV2PtmSubscriberRow[]>([])
 const ptmUnitContributions = ref<KpiV2PtmUnitContribution[]>([])
@@ -575,7 +575,7 @@ onMounted(async () => {
         <v-tab value="actual">Doanh thu thực hiện</v-tab>
         <v-tab value="maintenance">Doanh thu duy trì</v-tab>
         <v-tab value="ptm">Doanh thu PTM</v-tab>
-        <v-tab value="psc">Doanh thu PSC</v-tab>
+        <v-tab value="psc">Thuê bao PSC</v-tab>
         <v-tab value="debt">Doanh thu thu nợ</v-tab>
       </v-tabs>
       <div class="filters">

@@ -28,13 +28,14 @@ describe('PSC and debt reports', () => {
   });
 
   it('keeps debt report month and T-1 data month distinct and preserves negative adjustments', async () => {
-    const executeQuery = vi.fn().mockResolvedValue([{ KPI: 'I2_C3', MA_DV: '237.301', TEN_DV: ' An Khê ', THANG: '202610', DATA_MONTH: '20260901', NO_TON: -100, TONG_TRA: 1500, TYLE_THANHTOAN: 101.99 }]);
+    const executeQuery = vi.fn().mockResolvedValue([{ KPI: 'I2_C3', MA_DV: '237.301', TEN_DV: ' An Khê ', THANG: '202610', DATA_MONTH: '20260901', PHAT_SINH_TS: -100, TONG_TRA: 1500, TYLE_THANHTOAN: 101.99, PHAT_SINH_TTC: 1000, TRA_TTC: 1000, TRA_PS: 500, LK_TONG_PHAT_SINH: 10000, LK_TONG_TRA: 9000, LK_CON_PHAITHU: 1000, LK_TYLE_THANHTOAN: 90, LK_TYLE_HOAN_THANH: 95, LK_DIEM: 4 }]);
     const report = await new KpiService({ executeQuery } as unknown as OracleService).v2Report('2026-10', 'debt');
-    expect(report.operatingRows?.[0]).toMatchObject({ month: '2026-10', dataMonth: '202609', metrics: { NO_TON: -100, TONG_TRA: 1500, TYLE_THANHTOAN: 101.99 } });
+    expect(report.operatingRows?.[0]).toMatchObject({ month: '2026-10', dataMonth: '202609', metrics: { PHAT_SINH_TS: -100, PHAT_SINH_TTC: 1000, TRA_TTC: 1000, TRA_PS: 500, TONG_TRA: 1500, TYLE_THANHTOAN: 101.99, LK_TONG_PHAT_SINH: 10000, LK_TONG_TRA: 9000, LK_CON_PHAITHU: 1000, LK_TYLE_THANHTOAN: 90, LK_TYLE_HOAN_THANH: 95, LK_DIEM: 4 } });
     const [sql, binds] = executeQuery.mock.calls[0]!;
     expect(sql).toContain('TRIM(THANG) = :reportMonth');
     expect(sql).not.toMatch(/THANG_DULIEU\)?\s*=/);
     expect(sql).toContain('ORDER BY NGAY_CN DESC NULLS LAST');
+    expect(sql).not.toMatch(/\b(NO_TON|TONG_NO|TRA_TON|TRA_PHATSINH)\b/);
     expect(binds.reportMonth.val).toBe('202610');
   });
 

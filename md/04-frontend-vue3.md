@@ -109,6 +109,7 @@ export const useDashboardStore = defineStore('dashboard', {
   — để đồng bộ với màu dùng trong ECharts.
 - Loading state: dùng `v-skeleton-loader` hoặc `v-progress-circular` khi store đang `loading`.
 - Table dữ liệu lớn: dùng `v-data-table` (server-side paging nếu dữ liệu nhiều, gọi API phân trang).
+- Bảng tab PSC/Thu nợ giao ban v2 tham chiếu bố cục tab Thực hiện/Duy trì: tách STT (50px), Mã KPI (110px), Tên KPI (280px), cố định ba cột khi cuộn ngang; tiêu đề căn giữa, tên/mã căn trái, số căn phải và dùng tabular numbers. Bảng chi tiết có tiêu đề nhóm hai tầng, phân cách nhẹ giữa nhóm; màu zebra, hover và dòng KPI được chọn đồng nhất giữa các tab.
 
 ## Filter dùng chung
 

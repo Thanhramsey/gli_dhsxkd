@@ -28,6 +28,13 @@ Tất cả response thành công được bọc theo `{ success, data, meta }`. 
 - `POST /kpi/v2-operating-trend` với `{ "month": "2026-10", "group": "debt", "kpi": "I2_C3", "unitCode": "237.301" }`: trả `{ month, rows }` theo cấu trúc operatingRows, từ tháng 1 đến tháng báo cáo. Không tự bù tháng trống bằng 0. Endpoint cũ `/kpi/v2-unit-trend` không nhận hai nhóm này để tránh đọc nhầm `TONGHOP_KPI_ALL`.
 - Bộ lọc/thẻ số liệu/biểu đồ/bảng theo layout giao ban v2. Biểu đồ cấp 2 xếp theo XEP_HANG, hiển thị DIEM và hạng; bấm đơn vị xem diễn biến, bấm lại quay về tất cả. Popup Bản đồ địa bàn dùng chung ranh giới, lọc tháng/KPI/số liệu; hover hiển thị số liệu, điểm, hạng. Màu xếp hạng dùng chung với biểu đồ; PSC không tự tạo kế hoạch hay đổi số thuê bao thành doanh thu.
 
+### Cập nhật nguồn thu nợ 03/12/2026
+
+- `group: debt` đọc các cột mới: `TONG_PHAT_SINH`, `PHAT_SINH_TTC` (trả trước), `PHAT_SINH_TS` (trả sau), `TRA_TTC` (thu trả trước), `TRA_PS` (thu trả sau), `TONG_TRA`, `TYLE_THANHTOAN`, `TYLE_HOAN_THANH`, `DIEM`.
+- Thêm `LK_TONG_PHAT_SINH`, `LK_PHAT_SINH_TTC`, `LK_PHAT_SINH_TS`, `LK_TRA_TTC`, `LK_TRA_PS`, `LK_TONG_TRA`, `LK_CON_PHAITHU`, `LK_TYLE_THANHTOAN`, `LK_TYLE_HOAN_THANH`, `LK_DIEM` trong `metrics`, áp dụng cả report và history. Bỏ các cột cũ `NO_TON`, `PHAT_SINH`, `TONG_NO`, `TRA_TON`, `TRA_PHATSINH`.
+- UI chọn Trong tháng/Lũy kế trong báo cáo và bản đồ; vòng tròn đã thu/còn phải thu và thanh tiến độ theo Trả trước/Trả sau dùng bộ cột tương ứng. Số còn phải thu tháng tính từ tổng phát sinh trừ tổng đã thu; lũy kế lấy nguyên `LK_CON_PHAITHU`. Số âm thể hiện thu vượt. Tỷ lệ và điểm dùng đúng cột DB, không tự suy diễn kế hoạch.
+- Xếp hạng tháng giữ `XEP_HANG`. Nguồn chưa có xếp hạng lũy kế: UI xếp theo `LK_TYLE_THANHTOAN` giảm dần trong từng KPI, giữ đồng hạng khi bằng nhau và ghi rõ hạng theo tỷ lệ. Điểm lũy kế dùng `LK_DIEM`. Bảng cấp tỉnh không hiển thị điểm/hạng. So T−1 chỉ hiển thị trong chế độ tháng.
+
 ## Báo cáo băng rộng (tham số)
 
 Body của `POST /broadband/procedures/:key`:

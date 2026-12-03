@@ -14,12 +14,13 @@ export const operatingFields: Record<'psc' | 'debt', OperatingField[]> = {
     { key: 'DIEM', title: 'Điểm', unit: 'point' },
   ],
   debt: [
-    { key: 'NO_TON', title: 'Nợ tồn', unit: 'money' },
-    { key: 'PHAT_SINH', title: 'Nợ phát sinh', unit: 'money' },
-    { key: 'TONG_NO', title: 'Tổng nợ', unit: 'money' },
-    { key: 'TRA_TON', title: 'Thu nợ tồn', unit: 'money' },
-    { key: 'TRA_PHATSINH', title: 'Thu phát sinh', unit: 'money' },
+    { key: 'PHAT_SINH_TTC', title: 'Phát sinh trả trước', unit: 'money' },
+    { key: 'PHAT_SINH_TS', title: 'Phát sinh trả sau', unit: 'money' },
+    { key: 'TONG_PHAT_SINH', title: 'Tổng phát sinh', unit: 'money' },
+    { key: 'TRA_TTC', title: 'Đã thu trả trước', unit: 'money' },
+    { key: 'TRA_PS', title: 'Đã thu trả sau', unit: 'money' },
     { key: 'TONG_TRA', title: 'Tổng đã thu', unit: 'money' },
+    { key: 'CON_PHAITHU', title: 'Còn phải thu', unit: 'money' },
     { key: 'TYLE_THANHTOAN', title: 'Tỷ lệ thanh toán', unit: 'percent' },
     { key: 'TYLE_HOAN_THANH', title: 'Tỷ lệ hoàn thành', unit: 'percent' },
     { key: 'DIEM', title: 'Điểm', unit: 'point' },
@@ -52,6 +53,26 @@ export function operatingMetricRanks(rows: KpiV2OperatingRow[], key: string): Ma
   return ranks
 }
 export type OperatingPeriod = 'monthly' | 'cumulative'
+export function operatingRowsForPeriod(rows: KpiV2OperatingRow[], group: 'psc' | 'debt', period: OperatingPeriod): KpiV2OperatingRow[] {
+  if (group !== 'debt') return rows
+  const displayed = rows.map(row => {
+    const metrics = { ...row.metrics }
+    if (period === 'cumulative') {
+      for (const field of operatingFields.debt) metrics[field.key] = row.metrics[`LK_${field.key}`] ?? null
+    } else {
+      metrics.CON_PHAITHU = metrics.TONG_PHAT_SINH == null || metrics.TONG_TRA == null ? null : metrics.TONG_PHAT_SINH - metrics.TONG_TRA
+    }
+    return { ...row, metrics }
+  })
+  // The source has no cumulative rank; label this as a rank by cumulative payment rate.
+  if (period === 'cumulative') {
+    for (const kpi of new Set(displayed.map(row => row.kpi))) {
+      const ranks = operatingMetricRanks(displayed.filter(row => row.kpi === kpi && row.unitCode !== '237'), 'TYLE_THANHTOAN')
+      for (const row of displayed.filter(row => row.kpi === kpi)) row.rank = row.unitCode === '237' ? null : ranks.get(row.unitCode) ?? null
+    }
+  }
+  return displayed
+}
 export function operatingPreviousMonth(month: string): string {
   const [year, value] = month.split('-').map(Number)
   return value === 1 ? `${year! - 1}-12` : `${year}-${String(value! - 1).padStart(2, '0')}`
@@ -85,7 +106,7 @@ export function formatOperating(value: number | null | undefined, unit: Operatin
 }
 export const operatingUnitLabel = (field: OperatingField) => field.unit === 'money' ? 'triệu đồng' : field.unit === 'percent' ? '%' : field.unit === 'count' ? 'thuê bao' : 'điểm'
 export function debtRecoverySlices(row: KpiV2OperatingRow | undefined) {
-  const total = row?.metrics.TONG_NO
+  const total = row?.metrics.TONG_PHAT_SINH
   const paid = row?.metrics.TONG_TRA
   if (total == null || paid == null || total <= 0 || paid < 0) return []
   return [
@@ -95,8 +116,8 @@ export function debtRecoverySlices(row: KpiV2OperatingRow | undefined) {
 }
 export function debtCollectionGroups(row: KpiV2OperatingRow | undefined) {
   return [
-    { name: 'Nợ tồn', debtKey: 'NO_TON', paidKey: 'TRA_TON' },
-    { name: 'Nợ phát sinh', debtKey: 'PHAT_SINH', paidKey: 'TRA_PHATSINH' },
+    { name: 'Trả trước', debtKey: 'PHAT_SINH_TTC', paidKey: 'TRA_TTC' },
+    { name: 'Trả sau', debtKey: 'PHAT_SINH_TS', paidKey: 'TRA_PS' },
   ].map(item => {
     const debt = row?.metrics[item.debtKey] ?? null
     const paid = row?.metrics[item.paidKey] ?? null
