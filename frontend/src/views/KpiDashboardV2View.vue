@@ -203,6 +203,7 @@ const provinceTotal = computed(() => {
 function provinceServiceLabel(code: string, fallback: string): string {
   if (reportGroup.value !== 'ptm') return fallback
   const key = code.toUpperCase()
+  if (key === 'F3.4_C3_PTM') return 'Di động'
   if (/(?:^|_)MYTV(?:FIX)?(?:_|$)/.test(key)) return 'MyTV'
   if (/(?:^|_)FIBER(?:_|$)/.test(key)) return 'Fiber'
   if (/(?:^|_)(?:CAMERA|CAM)(?:_|$)/.test(key)) return 'Camera'

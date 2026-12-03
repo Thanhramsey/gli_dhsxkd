@@ -65,6 +65,12 @@ Response `/kpi/v2-report` với `group: "ptm"` có thêm `subscriberRows` gồm 
 
 Response PTM có thêm `ptmUnitContributions: [{ unitGroup: "TTVT" | "VNPT" | "OTHER", monthlyRevenue: number | null }]` cho biểu đồ đóng góp nhóm đơn vị ở báo cáo Viễn thông tỉnh. Chỉ cộng THUCHIEN_THANG của các KPI DTPTM_* trong cùng phạm vi unitScope; OTHER gồm TTCSKH và TTKDGP theo phạm vi báo cáo hiện tại. Không cộng dòng TOANTINH, không cộng SLPTM_*; tổng ba nhóm khớp tổng monthlyRevenue của các dòng toàn tỉnh đang hiển thị. Dữ liệu lấy trước khi gộp TTVT + VNPT thành địa bàn và dùng lại kết quả proc hiện có, không gọi thêm proc. Biểu đồ cập nhật theo tháng/nhóm đơn vị, hiển thị tiền và tỷ trọng với ba màu nhóm cố định; các tab khác giữ bố cục cũ.
 
+Task11 bổ sung vào response PTM mà không đổi endpoint/body:
+- `rows` có thêm doanh thu di động mã `F3.4_C3_PTM`, lấy từ `TONGHOP_KPI_ALL` theo `THANG`; giữ các trường kế hoạch, lũy kế và xếp hạng DB.
+- `subscriberRows` có thêm mã `DIDONG_PTM_C3`, lấy từ `TONGHOP_KPI_SOLUONG_C3`: `monthlyCount = SL_NAM_NAY`, `previousCount` từ tháng T−1, `change` là chênh hai tháng. `cumulativeCount`, `monthlyPlan`, `annualPlan` giữ `null` do nguồn chưa cung cấp.
+- Hai mã dùng chung mã địa bàn `DIABAN_ID` trong response để đồng bộ chọn dòng, biểu đồ và bản đồ. Hiển thị ở `unitScope: area | vnpt`, không cộng vào `ttvt`.
+- `ptmUnitContributions` nhóm VNPT bao gồm thêm doanh thu di động; không cộng trùng dòng tỉnh với chi tiết. `/kpi/v2-months?group=ptm` hợp cả tháng có doanh thu di động. `/kpi/v2-unit-trend` nhận `kpi: "F3.4_C3_PTM"` và đọc lịch sử tháng từ bảng, không gọi proc cho KPI này.
+
 `subscriberRows` còn trả `monthlyPlan`, `annualPlan` từ proc sau khi gom đơn vị. Giao diện sản lượng dùng biểu đồ hai thanh ghép so sánh tháng trước (cam vàng) và tháng báo cáo (xanh VNPT), cùng bảng tháng trước, tháng báo cáo, tăng/giảm, thực hiện lũy kế; sắp theo sản lượng tháng giảm dần.
 
 Phạm vi PTM `area` bao gồm cả `TTCSKH`, `TTKDGP` dưới dạng đơn vị riêng. Các dòng này có `unitCode` dạng `TTCSKH:MA_DV` / `TTKDGP:MA_DV`, `isTerritory: false` trong cả `rows` và `subscriberRows`; không hiển thị trên bản đồ vùng. Dùng nguyên `unitCode` đó khi gọi `/kpi/v2-unit-trend`.

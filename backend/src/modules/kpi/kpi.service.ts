@@ -9,6 +9,8 @@ import type { KpiV2Group, PtmUnitScope } from './kpi-v2-group-query.dto.js';
 const PACKAGE_NAME = 'NBH_CDS_NEW.MA_KPI_GLI_TONG';
 const PROCEDURE_NAME = 'TONG_HOP_KPI';
 const PTM_REVENUE_KPI = /^DTPTM_[A-Z0-9_]+$/;
+const MOBILE_PTM_REVENUE_KPI = 'F3.4_C3_PTM';
+const MOBILE_PTM_SUBSCRIBER_KPI = 'DIDONG_PTM_C3';
 const PTM_UNIT_GROUPS = ['TTVT', 'VNPT', 'TTCSKH', 'TTKDGP'];
 const OPERATING_SOURCES = {
   psc: { table: 'NBH_CDS_NEW.TONGHOP_KPI_PSC', updated: 'NGAY_CAP_NHAT', fields: ['PTM_LUY_KE', 'PSC_LUY_KE', 'PTM_THANG_BC', 'PSC_THANG_BC', 'THUC_TANG_THANG_BC', 'TB_THUC_TANG_LK', 'NGUNG_PSC_LUY_KE', 'TYLE_NGUNG_PSC_LK', 'DIEM'] },
@@ -198,11 +200,16 @@ export class KpiService {
     }
     if (group === 'ptm') {
       const rows = await this.oracleService.executeQuery<{ REPORT_MONTH: unknown }>(
-        `SELECT DISTINCT TRIM(TO_CHAR(THANG)) AS REPORT_MONTH
+        `SELECT DISTINCT REPORT_MONTH FROM (
+         SELECT TRIM(TO_CHAR(THANG)) AS REPORT_MONTH
            FROM NBH_CDS_NEW.GLI_TH_CHITIEUGB
           WHERE REGEXP_LIKE(TRIM(UPPER(MA_KPI)), '^DTPTM_[A-Z0-9_]+$')
             AND REGEXP_LIKE(TRIM(TO_CHAR(THANG)), '^20[0-9]{4}$')
+         UNION
+         SELECT TRIM(THANG) FROM NBH_CDS_NEW.TONGHOP_KPI_ALL
+          WHERE TRIM(KPI) = :mobileKpi AND REGEXP_LIKE(TRIM(THANG), '^20[0-9]{4}$'))
          ORDER BY REPORT_MONTH DESC`,
+        { mobileKpi: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: MOBILE_PTM_REVENUE_KPI } },
       );
       return { months: rows.map(row => String(row.REPORT_MONTH).trim()) };
     }
@@ -386,23 +393,74 @@ export class KpiService {
     return rows;
   }
 
+  private async mobilePtmRows(month: string, unitScope: PtmUnitScope, lookup: Map<string, { code: string; name: string }>, subscribers = false): Promise<KpiV2Row[]> {
+    // Both mobile sources currently contain VNPT units only.
+    if (unitScope === 'ttvt') return [];
+    const kpi = subscribers ? MOBILE_PTM_SUBSCRIBER_KPI : MOBILE_PTM_REVENUE_KPI;
+    const source = subscribers ? 'NBH_CDS_NEW.TONGHOP_KPI_SOLUONG_C3' : 'NBH_CDS_NEW.TONGHOP_KPI_ALL';
+    const result = await this.oracleService.executeQuery<Record<string, unknown>>(
+      `SELECT * FROM (
+         SELECT t.*, ROW_NUMBER() OVER (PARTITION BY TRIM(KPI), TRIM(MA_DV)
+           ORDER BY KY_CUOC DESC, THANG_DULIEU DESC${subscribers ? ', NGAY_CAP_NHAT DESC NULLS LAST' : ''}) RN
+         FROM ${source} t WHERE TRIM(KPI) = :kpi AND TRIM(THANG) = :reportMonth
+       ) WHERE RN = 1`,
+      { kpi: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: kpi },
+        reportMonth: { dir: oracledb.BIND_IN, type: oracledb.STRING, val: month.replace('-', '') } },
+    );
+    const number = (value: unknown): number | null => {
+      if (value == null || String(value).trim() === '') return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const normalize = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
+      .toUpperCase().replace(/^(?:VNPT|TTVT|TRUNG TAM VIEN THONG)\s+/, '').replace(/\s+/g, ' ').trim();
+    const areas = [...new Map([...lookup].filter(([key]) => key.startsWith('VNPT|')).map(([, area]) => [area.code, area])).values()];
+    return result.filter(raw => String(raw.KPI).trim() === kpi).map(raw => {
+      const code = String(raw.MA_DV ?? '').trim();
+      const name = String(raw.TEN_DV ?? '').trim();
+      const province = code === '237';
+      // Revenue source codes can disagree with the directory; match its explicit name first.
+      const matches = name ? areas.filter(area => normalize(area.name) === normalize(name)) : [];
+      const area = province ? { code: '237', name: 'Toàn tỉnh' }
+        : matches.length === 1 ? matches[0] : !name ? lookup.get(`VNPT|${code}`) : undefined;
+      if (!area) throw new UnprocessableEntityException(`Không xác định được địa bàn di động: ${code}, ${name}.`);
+      return { kpi, unitCode: area.code, unitName: area.name,
+        chartName: subscribers ? 'Sản lượng PTM Di động' : String(raw.BIEUDO ?? 'Doanh thu PTM Di động').trim(),
+        isTerritory: !province,
+        monthlyRevenue: number(subscribers ? raw.SL_NAM_NAY : raw.DOANH_THU),
+        monthlyPlan: subscribers ? null : number(raw.KE_HOACH_THANG),
+        cumulativeRevenue: subscribers ? null : number(raw.DOANH_THU_LK),
+        cumulativePlan: subscribers ? null : number(raw.KE_HOACH_LK_THANG),
+        annualPlan: subscribers ? null : number(raw.KE_HOACH_LK_NAM),
+        rank: province || subscribers ? null : number(raw.XEP_HANG),
+        cumulativeRank: province || subscribers ? null : number(raw.XEP_HANG_LK_THANG),
+        annualRank: province || subscribers ? null : number(raw.XEP_HANG_LK_NAM),
+        monthlyChange: null, remainingAnnual: subscribers ? null : number(raw.CON_LAI_NAM) };
+    });
+  }
+
   private async v2PtmReport(month: string, unitScope: PtmUnitScope) {
     const [year, monthNumber] = month.split('-').map(Number);
     const previousMonth = monthNumber === 1 ? `${year! - 1}-12` : `${year}-${String(monthNumber! - 1).padStart(2, '0')}`;
     const [report, previousReport, lookup] = await Promise.all([
       this.fiberDevelopment(month), this.fiberDevelopment(previousMonth), this.ptmAreaLookup(),
     ]);
-    const buildRows = (pattern: RegExp) => {
-      const areas = this.ptmAreaRows(report.rows, lookup, unitScope, pattern);
-      const previousAreas = new Map(this.ptmAreaRows(previousReport.rows, lookup, unitScope, pattern)
-        .map(row => [`${row.kpi}|${row.unitCode}`, row]));
-      for (const row of areas) {
+    const [mobile, previousMobile, mobileSubscribers, previousMobileSubscribers] = await Promise.all([
+      this.mobilePtmRows(month, unitScope, lookup), this.mobilePtmRows(previousMonth, unitScope, lookup),
+      this.mobilePtmRows(month, unitScope, lookup, true), this.mobilePtmRows(previousMonth, unitScope, lookup, true),
+    ]);
+    const buildRows = (current: KpiV2Row[], previousRows: KpiV2Row[]) => {
+      const areas = current.filter(row => row.unitCode !== '237');
+      const previousAreas = new Map(previousRows.map(row => [`${row.kpi}|${row.unitCode}`, row]));
+      for (const row of current) {
         const previous = previousAreas.get(`${row.kpi}|${row.unitCode}`);
         row.monthlyChange = row.monthlyRevenue != null && previous?.monthlyRevenue != null
           ? row.monthlyRevenue - previous.monthlyRevenue : null;
       }
       const provinces: KpiV2Row[] = [];
       for (const kpi of [...new Set(areas.map(row => row.kpi))]) {
+        const province = current.find(row => row.kpi === kpi && row.unitCode === '237');
+        if (province) { provinces.push(province); continue; }
         const members = areas.filter(row => row.kpi === kpi);
         const sum = (field: 'monthlyRevenue' | 'monthlyPlan' | 'cumulativeRevenue' | 'cumulativePlan' | 'annualPlan') => {
           const values = members.map(row => row[field]).filter((value): value is number => value != null);
@@ -417,7 +475,7 @@ export class KpiService {
             ? members.reduce((total, row) => total + row.monthlyChange!, 0) : null,
           remainingAnnual: annualPlan != null && annualPlan > 0 && cumulativeRevenue != null ? annualPlan - cumulativeRevenue : null });
       }
-      return [...provinces, ...areas];
+      return [...provinces, ...current.filter(row => row.unitCode === '237' && !provinces.some(item => item.kpi === row.kpi)), ...areas];
     };
     const ptmUnitContributions = (['TTVT', 'VNPT', 'OTHER'] as const).map(unitGroup => {
       const members = report.rows.filter(row => {
@@ -427,10 +485,16 @@ export class KpiService {
           && (unitGroup === 'OTHER' ? group !== 'TTVT' && group !== 'VNPT' : group === unitGroup);
       });
       const values = members.map(row => row.actual).filter((value): value is number => value != null);
-      return { unitGroup, monthlyRevenue: members.length && !values.length ? null : values.reduce((total, value) => total + value, 0) };
+      const mobileProvince = mobile.find(row => row.unitCode === '237');
+      const mobileValues = unitGroup !== 'VNPT' ? [] : mobileProvince
+        ? [mobileProvince.monthlyRevenue] : mobile.map(row => row.monthlyRevenue);
+      const amounts = [...values, ...mobileValues.filter((value): value is number => value != null)];
+      return { unitGroup, monthlyRevenue: (members.length || mobileValues.length) && !amounts.length ? null : amounts.reduce((total, value) => total + value, 0) };
     });
-    return { month, rows: buildRows(PTM_REVENUE_KPI), ptmUnitContributions,
-      subscriberRows: buildRows(/^SLPTM_[A-Z0-9_]+$/).map(row => ({
+    return { month, rows: buildRows([...this.ptmAreaRows(report.rows, lookup, unitScope), ...mobile],
+        [...this.ptmAreaRows(previousReport.rows, lookup, unitScope), ...previousMobile]), ptmUnitContributions,
+      subscriberRows: buildRows([...this.ptmAreaRows(report.rows, lookup, unitScope, /^SLPTM_[A-Z0-9_]+$/), ...mobileSubscribers],
+        [...this.ptmAreaRows(previousReport.rows, lookup, unitScope, /^SLPTM_[A-Z0-9_]+$/), ...previousMobileSubscribers]).map(row => ({
         kpi: row.kpi, unitCode: row.unitCode, unitName: row.unitName, chartName: row.chartName,
         isTerritory: row.isTerritory,
         monthlyCount: row.monthlyRevenue, cumulativeCount: row.cumulativeRevenue,
@@ -543,6 +607,18 @@ export class KpiService {
     const months = Array.from({ length: Number(reportMonth.slice(4)) }, (_, index) =>
       `${reportMonth.slice(0, 4)}-${String(index + 1).padStart(2, '0')}`);
     const byMonth = new Map<string, KpiV2Row>();
+    if (input.kpi.toUpperCase() === MOBILE_PTM_REVENUE_KPI) {
+      const lookup = await this.ptmAreaLookup();
+      const mobileMonths = [`${Number(reportMonth.slice(0, 4)) - 1}-12`, ...months];
+      for (let index = 0; index < mobileMonths.length; index += 3) {
+        const batch = mobileMonths.slice(index, index + 3);
+        const reports = await Promise.all(batch.map(month => this.mobilePtmRows(month, input.unitScope ?? 'area', lookup)));
+        reports.forEach((rows, offset) => {
+          const row = rows.find(item => item.unitCode === input.unitCode);
+          if (row) byMonth.set(batch[offset]!, row);
+        });
+      }
+    }
     if (PTM_REVENUE_KPI.test(input.kpi.toUpperCase())) {
       const lookup = await this.ptmAreaLookup();
       for (let index = 0; index < months.length; index += 3) {
@@ -557,7 +633,7 @@ export class KpiService {
     }
     return { month: input.month, kpi: input.kpi, unitCode: input.unitCode, rows: months.map((month, index) => {
       const row = byMonth.get(month);
-      const previous = index > 0 ? byMonth.get(months[index - 1]!) : undefined;
+      const previous = byMonth.get(index > 0 ? months[index - 1]! : `${Number(reportMonth.slice(0, 4)) - 1}-12`);
       return {
         month,
         monthlyRevenue: row?.monthlyRevenue ?? null,

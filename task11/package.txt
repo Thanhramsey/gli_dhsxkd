@@ -1,0 +1,8 @@
+Hiện dữ liệu ở màn hình quản lý dữ liệu giao ban v2 , có tab doanh thu PTM hiện đang lấy từ proc .
+Hiện người làm dữ liệu có thêm KPI về doanh thu PTM di động . 
+
+Bổ sung thêm dữ liệu về PTM đi dộng vào tab 
+
+về doanh thu => Hiện sẽ đẩy dữ liệu vào bảng TONGHOP_KPI_ALL với KPI = 'F3.4_C3_PTM' và lọc theo THANG. 
+
+về sản lượng =>  sẽ đước đưa vào TONGHOP_KPI_SOLUONG_C3 với KPI ='FIBER_PTM_C3'  và lọc theo THANG

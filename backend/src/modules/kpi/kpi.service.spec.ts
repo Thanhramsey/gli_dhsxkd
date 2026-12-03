@@ -184,8 +184,9 @@ describe('KpiService.v2Report', () => {
     expect(await service.v2Months('ptm')).toEqual({ months: ['202610'] });
     const report = await service.v2Report('2026-10', 'ptm');
 
-    expect(executeQuery).toHaveBeenCalledWith(expect.stringContaining('NBH_CDS_NEW.GLI_TH_CHITIEUGB'));
-    expect(executeQuery).toHaveBeenCalledWith(expect.stringContaining("REGEXP_LIKE(TRIM(UPPER(MA_KPI)), '^DTPTM_[A-Z0-9_]+$')"));
+    expect(executeQuery).toHaveBeenCalledWith(expect.stringContaining('NBH_CDS_NEW.GLI_TH_CHITIEUGB'),
+      expect.objectContaining({ mobileKpi: expect.objectContaining({ val: 'F3.4_C3_PTM' }) }));
+    expect(executeQuery).toHaveBeenCalledWith(expect.stringContaining("REGEXP_LIKE(TRIM(UPPER(MA_KPI)), '^DTPTM_[A-Z0-9_]+$')"), expect.any(Object));
     expect(executeProcedure).toHaveBeenCalledWith('NBH_CDS_NEW.BCGIAOBAN_GLI', 'SP_VIEW_PTM', expect.objectContaining({
       P_MONTH: expect.objectContaining({ val: '202610' }),
       RSOUT: expect.objectContaining({ dir: expect.any(Number) }),

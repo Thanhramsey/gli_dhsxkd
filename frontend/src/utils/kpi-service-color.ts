@@ -6,12 +6,14 @@ const serviceColors = {
   DITT: '#16a6a0',
   CNTT: '#7da934',
   TSL: '#b768a3',
+  DIDONG: '#4361c2',
 } as const
 
 export function kpiServiceColor(code: string, title = ''): string {
   const key = code.toUpperCase()
   const text = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase()
   const matches = (pattern: string) => new RegExp(`(?:^|[._])(?:${pattern})(?=$|[._])`).test(key)
+  if (key === 'F3.4_C3_PTM' || matches('DIDONG') || /\bDI DONG\b/.test(text)) return serviceColors.DIDONG
   if (matches('FIBER|FTTX|BRCD') || /\b(FIBER|FTTX|BRCD)\b/.test(text)) return serviceColors.FIBER
   if (matches('MYTV|MYTVFIX') || /\bMYTV(?:FIX)?\b/.test(text)) return serviceColors.MYTV
   if (matches('MESH') || /\bMESH\b/.test(text)) return serviceColors.MESH

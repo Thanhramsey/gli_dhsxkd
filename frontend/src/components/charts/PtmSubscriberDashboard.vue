@@ -25,13 +25,15 @@ const previousPeriod = computed(() => {
   const [year, month] = props.month.split('-').map(Number)
   return month === 1 ? `12/${year! - 1}` : `${String(month! - 1).padStart(2, '0')}/${year}`
 })
-const service = (row: KpiV2PtmSubscriberRow) => row.kpi.replace(/^SLPTM_/, '').replaceAll('_', ' ')
+const service = (row: KpiV2PtmSubscriberRow) => row.kpi === 'DIDONG_PTM_C3' ? 'Di động' : row.kpi.replace(/^SLPTM_/, '').replaceAll('_', ' ')
+const selectedService = computed(() => props.selectedKpi === 'F3.4_C3_PTM' ? 'Di động' : props.selectedKpi.replace(/^DTPTM_/, '').replaceAll('_', ' '))
+const subscriberKpi = computed(() => props.selectedKpi === 'F3.4_C3_PTM' ? 'DIDONG_PTM_C3' : props.selectedKpi.replace(/^DTPTM_/, 'SLPTM_'))
 const chartTitle = computed(() => props.scope === 'province'
   ? 'Sản lượng PTM theo dịch vụ'
-  : `Sản lượng PTM ${props.selectedKpi.replace(/^DTPTM_/, '').replaceAll('_', ' ')}`)
+  : `Sản lượng PTM ${selectedService.value}`)
 const visibleRows = computed(() => props.rows.filter(row => props.scope === 'province'
   ? row.unitCode === '237'
-  : row.unitCode !== '237' && row.kpi === props.selectedKpi.replace(/^DTPTM_/, 'SLPTM_') && (!props.unitCode || row.unitCode === props.unitCode))
+  : row.unitCode !== '237' && row.kpi === subscriberKpi.value && (!props.unitCode || row.unitCode === props.unitCode))
   .sort((a, b) => (b.monthlyCount ?? -Infinity) - (a.monthlyCount ?? -Infinity) || a.unitName.localeCompare(b.unitName, 'vi')))
 const label = (row: KpiV2PtmSubscriberRow) => props.scope === 'province' ? service(row) : row.unitName.replace(/^Trung tâm Viễn thông\s*/i, '')
 const highlights = computed(() => summarizePtmSubscribers(visibleRows.value))
@@ -75,7 +77,7 @@ function selectChart(event: unknown) {
       <v-btn v-if="scope === 'unit' && unitCode" variant="tonal" color="primary" size="small" prepend-icon="mdi-arrow-left" @click="emit('selectUnit', null)">Xem tất cả địa bàn</v-btn>
       <small>Tháng {{ period }} · đơn vị: thuê bao</small>
     </div>
-    <v-alert v-if="!visibleRows.length" type="info" variant="tonal" density="compact">Chưa có sản lượng PTM {{ scope === 'unit' ? selectedKpi.replace(/^DTPTM_/, '') : '' }} cho bộ lọc đang chọn.</v-alert>
+    <v-alert v-if="!visibleRows.length" type="info" variant="tonal" density="compact">Chưa có sản lượng PTM {{ scope === 'unit' ? selectedService : '' }} cho bộ lọc đang chọn.</v-alert>
     <v-row v-if="visibleRows.length">
       <v-col cols="12" lg="6" class="chart-column">
         <v-card class="subscriber-panel comparison-panel" elevation="0">
@@ -85,7 +87,7 @@ function selectChart(event: unknown) {
       </v-col>
       <v-col cols="12" lg="6" class="details-column">
          <v-card class="subscriber-panel highlights" elevation="0">
-          <div class="highlights-heading"><v-icon icon="mdi-chart-box-outline" color="primary" size="20" /><h3>Tháng {{ period }}</h3><small>{{ scope === 'province' ? 'Theo dịch vụ' : selectedKpi.replace(/^DTPTM_/, '').replaceAll('_', ' ') }}</small></div>
+          <div class="highlights-heading"><v-icon icon="mdi-chart-box-outline" color="primary" size="20" /><h3>Tháng {{ period }}</h3><small>{{ scope === 'province' ? 'Theo dịch vụ' : selectedService }}</small></div>
           <v-list class="highlights-list" bg-color="transparent" lines="two">
             <v-list-item>
               <template #prepend><v-icon icon="mdi-account-multiple-outline" color="primary" size="21" /></template>
