@@ -55,6 +55,7 @@ export type KpiV2Group = 'actual' | 'maintenance' | 'ptm' | 'psc' | 'debt'
 export type PtmUnitScope = 'area' | 'ttvt' | 'vnpt'
 
 export interface KpiV2Row {
+  sourceUnitCode?: string
   isTerritory?: boolean
   kpi: KpiV2Code
   unitCode: string

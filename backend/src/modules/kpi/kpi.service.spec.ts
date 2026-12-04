@@ -267,6 +267,34 @@ describe('KpiService.v2UnitTrend', () => {
 });
 
 describe('KpiService.v2SubscriberReport', () => {
+  it.each(['PTM', 'HUY'])('adds a mobile province aggregate for %s without mixing other services', async indicator => {
+    const executeQuery = vi.fn().mockResolvedValue([
+      { KPI: `DIDONG_${indicator}_C3`, MA_DV: '237.701', TEN_DV: 'VNPT An Khê', DICH_VU: 'DIDONG', CHI_TIEU: indicator,
+        NAM_TRUOC: 2025, NAM_NAY: 2026, SL_NAM_TRUOC: 5, SL_NAM_NAY: 20, TANG_GIAM: 15 },
+      { KPI: `DIDONG_${indicator}_C3`, MA_DV: '237.702', TEN_DV: 'VNPT An Nhơn', DICH_VU: 'DIDONG', CHI_TIEU: indicator,
+        NAM_TRUOC: 2025, NAM_NAY: 2026, SL_NAM_TRUOC: 10, SL_NAM_NAY: 30, TANG_GIAM: 20 },
+      { KPI: 'FIBER_PTM_C3', MA_DV: '237', DICH_VU: 'FIBER', SL_NAM_NAY: 999 },
+    ]);
+    const result = await new KpiService({ executeQuery } as unknown as OracleService).v2SubscriberReport('2026-10');
+    expect(result.rows.filter(row => row.unitCode === '237' && row.service === 'DIDONG')).toEqual([
+      expect.objectContaining({ kpi: `DIDONG_${indicator}_C3`, indicator, previousCount: 15, currentCount: 50, change: 35 }),
+    ]);
+    expect(result.rows.find(row => row.kpi === 'FIBER_PTM_C3')?.currentCount).toBe(999);
+  });
+
+  it('preserves the source province row and keeps missing mobile comparison values unknown', async () => {
+    const executeQuery = vi.fn().mockResolvedValue([
+      { KPI: 'DIDONG_PTM_C3', MA_DV: '237', DICH_VU: 'DIDONG', SL_NAM_NAY: 100 },
+      { KPI: 'DIDONG_PTM_C3', MA_DV: '237.701', DICH_VU: 'DIDONG', SL_NAM_NAY: 20 },
+      { KPI: 'DIDONG_HUY_C3', MA_DV: '237.701', DICH_VU: 'DIDONG', SL_NAM_NAY: 10, SL_NAM_TRUOC: 5, TANG_GIAM: 5 },
+      { KPI: 'DIDONG_HUY_C3', MA_DV: '237.702', DICH_VU: 'DIDONG', SL_NAM_NAY: 20, SL_NAM_TRUOC: null, TANG_GIAM: null },
+    ]);
+    const result = await new KpiService({ executeQuery } as unknown as OracleService).v2SubscriberReport('2026-10');
+    expect(result.rows.filter(row => row.kpi === 'DIDONG_PTM_C3' && row.unitCode === '237')).toHaveLength(1);
+    expect(result.rows.find(row => row.kpi === 'DIDONG_PTM_C3' && row.unitCode === '237')?.currentCount).toBe(100);
+    expect(result.rows.find(row => row.kpi === 'DIDONG_HUY_C3' && row.unitCode === '237')).toMatchObject({ currentCount: 30, previousCount: null, change: null });
+  });
+
   it('binds the report month and maps PTM/HUY counts without replacing missing values with zero', async () => {
     const executeQuery = vi.fn().mockResolvedValue([{
       KPI: 'FIBER_PTM_C3', MA_DV: '237', TEN_DV: 'GLI', DICH_VU: 'FIBER', CHI_TIEU: 'PTM',

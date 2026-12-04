@@ -1,4 +1,5 @@
 import { http } from './http'
+import { normalizeRevenueTerritories } from '../utils/kpi-v2-territory'
 import type { KpiV2OperatingRow } from '../types/kpi'
 import type { ApiResponse } from '../types/api'
 import type { KpiMaintenance, KpiPsc, KpiPscProcedure, KpiSummary, KpiTrend, KpiTrendProcedure, KpiSubscriberMovement, KpiFiberDevelopment, KpiFiberPsc, KpiV2Report, KpiV2UnitTrend, KpiV2SubscriberReport, KpiV2Group, PtmUnitScope } from '../types/kpi'
@@ -14,11 +15,13 @@ export const kpiApi = {
   },
   async v2Report(month: string, group: KpiV2Group = 'actual', unitScope: PtmUnitScope = 'area'): Promise<KpiV2Report> {
     const response = await http.post<ApiResponse<KpiV2Report>>('/kpi/v2-report', { month, group, ...(group === 'ptm' ? { unitScope } : {}) }, { timeout: 120_000 })
-    return response.data.data
+    const report = response.data.data
+    return group === 'actual' || group === 'maintenance' ? { ...report, rows: normalizeRevenueTerritories(report.rows) } : report
   },
   async v2SubscriberReport(month: string): Promise<KpiV2SubscriberReport> {
     const response = await http.post<ApiResponse<KpiV2SubscriberReport>>('/kpi/v2-subscriber-report', { month }, { timeout: 120_000 })
-    return response.data.data
+    const report = response.data.data
+    return { ...report, rows: normalizeRevenueTerritories(report.rows) }
   },
   async v2UnitTrend(month: string, kpi: string, unitCode: string, group: KpiV2Group = 'actual', unitScope: PtmUnitScope = 'area'): Promise<KpiV2UnitTrend> {
     const response = await http.post<ApiResponse<KpiV2UnitTrend>>('/kpi/v2-unit-trend', { month, kpi, unitCode, group, ...(group === 'ptm' ? { unitScope } : {}) }, { timeout: 120_000 })

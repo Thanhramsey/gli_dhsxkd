@@ -74,7 +74,7 @@ const monthOptions = computed(() => props.months.map(value => ({ title: `Tháng 
 const monthLabel = computed(() => localMonth.value ? `tháng ${Number(localMonth.value.slice(5))}/${localMonth.value.slice(0, 4)}` : '')
 const kpiOptions = computed(() => [...new Map(sourceRows.value.map(row => [row.kpi, row.chartName.replace(/^Tổng\s+/i, '').trim() || row.kpi])).entries()]
   .sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true }))
-  .map(([value, name]) => ({ title: `${value} · ${name}`, value, name })))
+  .map(([value, name]) => ({ title: name, value, name })))
 const selectedKpiTitle = computed(() => kpiOptions.value.find(item => item.value === localKpi.value)?.name ?? localKpi.value)
 const periodFields = computed(() => {
   if (localPeriod.value === 'cumulative') return { actual: 'cumulativeRevenue' as const, plan: 'cumulativePlan' as const, label: 'Lũy kế' }

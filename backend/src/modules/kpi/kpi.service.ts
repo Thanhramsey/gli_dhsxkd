@@ -527,9 +527,7 @@ export class KpiService {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? parsed : null;
     };
-    return {
-      month,
-      rows: rows.map(row => ({
+    const mapped = rows.map(row => ({
         kpi: String(row.KPI ?? '').trim(),
         unitCode: String(row.MA_DV ?? '').trim(),
         unitName: String(row.TEN_DV ?? '').trim(),
@@ -540,8 +538,17 @@ export class KpiService {
         previousCount: number(row.SL_NAM_TRUOC),
         currentCount: number(row.SL_NAM_NAY),
         change: number(row.TANG_GIAM),
-      })),
-    };
+      }));
+    // Mobile currently has only area rows; keep an existing province row when supplied.
+    for (const kpi of new Set(mapped.filter(row => row.service.toUpperCase() === 'DIDONG').map(row => row.kpi))) {
+      if (mapped.some(row => row.kpi === kpi && row.unitCode === '237')) continue;
+      const members = mapped.filter(row => row.kpi === kpi && row.unitCode !== '237');
+      const total = (field: 'previousCount' | 'currentCount' | 'change') => members.every(row => row[field] != null)
+        ? members.reduce((sum, row) => sum + row[field]!, 0) : null;
+      mapped.push({ ...members[0]!, unitCode: '237', unitName: 'Toàn tỉnh',
+        previousCount: total('previousCount'), currentCount: total('currentCount'), change: total('change') });
+    }
+    return { month, rows: mapped };
   }
 
   async v2UnitTrend(input: { month: string; kpi: string; unitCode: string; group?: KpiV2Group; unitScope?: PtmUnitScope }): Promise<{ month: string; kpi: string; unitCode: string; rows: KpiV2TrendRow[] }> {

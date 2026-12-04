@@ -79,6 +79,8 @@ Hai bảng cũ `NBH_NHOM_ND` và `NBH_NHOM_ND_MENU` không được ứng dụng
 
 ### PTM di động (task11)
 
+- Tab Doanh thu thực hiện cũng hiển thị Di động trong báo cáo sản lượng từ `TONGHOP_KPI_SOLUONG_C3` (`DIDONG_PTM_C3`, `DIDONG_HUY_C3`), so cùng kỳ năm trước theo cột nguồn. Khi thiếu dòng `MA_DV = '237'`, cộng các địa bàn riêng theo KPI để có tổng tỉnh; không cộng thêm nếu DB đã cung cấp dòng tỉnh, không thay số thiếu bằng 0. Cấp 2 nhận diện tên dịch vụ có dấu và đối chiếu tên địa bàn với KPI doanh thu đang chọn để xử lý chênh mã VNPT giữa hai nguồn.
+
 - Doanh thu: `TONGHOP_KPI_ALL`, `KPI = 'F3.4_C3_PTM'`; sản lượng: `TONGHOP_KPI_SOLUONG_C3`, `KPI = 'DIDONG_PTM_C3'` (không phải `FIBER_PTM_C3`). Lọc đúng `THANG = :reportMonth`, bind cả tháng và mã KPI; lấy bản ghi mới nhất theo kỳ cước/snapshot nếu trùng mã đơn vị.
 - Giữ nguyên mã KPI nguồn trong API. Doanh thu dùng các cột thực hiện, kế hoạch tháng/lũy kế/năm, ba xếp hạng và `CON_LAI_NAM` như tab thực hiện. Giữ dòng toàn tỉnh `MA_DV = '237'` từ bảng nếu có; không cộng dòng này thêm vào chi tiết. Chỉ tổng hợp chi tiết khi nguồn không có dòng toàn tỉnh.
 - Sản lượng tháng dùng `SL_NAM_NAY`. `SL_NAM_TRUOC` và `TANG_GIAM` của bảng là so cùng kỳ năm trước, không dùng để so tháng trước. Lấy thêm tháng T−1, kể cả tháng 12 năm trước khi chọn tháng 1. Không có dữ liệu cũ trả `null`. Bảng sản lượng chưa có kế hoạch/lũy kế nên các trường này trả `null`.

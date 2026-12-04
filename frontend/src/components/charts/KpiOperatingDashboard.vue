@@ -51,7 +51,7 @@ const changeText = (value: number | null) => value == null ? '—' : `${value > 
 const changeColor = (value: number | null) => value == null || value === 0 ? undefined : value > 0 ? '#20984f' : '#d5424b'
 const changeIcon = (value: number | null) => value == null || value === 0 ? 'mdi-minus' : value > 0 ? 'mdi-trending-up' : 'mdi-trending-down'
 watch(() => props.group, () => { period.value = 'monthly' })
-const kpiOptions = computed(() => [...new Map(displayedRows.value.map(row => [row.kpi, { value: row.kpi, title: `${row.kpi} · ${row.chartName}` }])).values()])
+const kpiOptions = computed(() => [...new Map(displayedRows.value.map(row => [row.kpi, { value: row.kpi, title: row.chartName }])).values()])
 const kpiTitle = computed(() => displayedRows.value.find(row => row.kpi === props.selectedKpi)?.chartName ?? props.selectedKpi)
 const selectedRows = computed(() => displayedRows.value.filter(row => row.kpi === props.selectedKpi))
 const summaryRow = computed(() => selectedRows.value.find(row => row.unitCode === (props.scope === 'unit' && props.unitCode ? props.unitCode : '237')))

@@ -33,4 +33,5 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 3. **Không hardcode chuỗi kết nối, secret, token** — dùng biến môi trường (`.env`, ConfigModule).
 4. **Chart component phải tái sử dụng được** — không viết option ECharts lặp lại ở nhiều nơi.
 5. **SSO là lớp xác thực trung tâm** — mọi API (trừ health-check) phải đi qua Guard xác thực khi SSO được bật.
-6. Khi không chắc chắn về tên procedure/package, tham số, hoặc cấu trúc trả về — AI nên hỏi lại thay vì đoán.
+6. **Khi có điểm rối, thiếu thông tin hoặc mâu thuẫn về nghiệp vụ/dữ liệu, phải hỏi lại người dùng ngay, không đoán bừa.** Áp dụng cả tên bảng/procedure, tham số, ý nghĩa cột, kỳ so sánh, cách cộng số liệu và ánh xạ đơn vị. Không triển khai phần phụ thuộc vào thông tin chưa rõ trước khi được làm rõ.
+7. **Các màn hình phải đồng nhất phong cách thiết kế**: bố cục bộ lọc, thẻ số liệu, bảng, biểu đồ, bản đồ và popup phải tham chiếu màn hình đã được chấp nhận. Giao ban v2 lấy tab Doanh thu thực hiện/Duy trì làm mẫu; tái sử dụng component và quy tắc trong `04-frontend-vue3.md`, không tự tạo mỗi tab một kiểu.

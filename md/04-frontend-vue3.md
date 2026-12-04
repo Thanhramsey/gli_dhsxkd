@@ -1,5 +1,12 @@
 # Frontend — Vue3 + Vuetify3 Conventions
 
+## Đồng nhất thiết kế giữa các màn hình (bắt buộc)
+
+- Trước khi thiết kế hoặc sửa màn hình, đọc và tham chiếu màn hình tương tự đã được người dùng chấp nhận. Trong Giao ban v2, tab Doanh thu thực hiện/Duy trì là mẫu về bố cục và trình bày.
+- Giữ thống nhất thứ tự/bố trí bộ lọc, tiêu đề, thẻ số liệu, khoảng cách, font chữ, căn chữ/căn số, nhóm cột, màu hover/dòng được chọn, viền, shadow và bo góc. Biểu đồ dùng chung phong cách trục, nhãn, chú thích, tooltip và màu dịch vụ/xếp hạng; bản đồ dùng chung bố cục popup, bộ lọc, thông tin địa bàn và bảng xếp hạng.
+- Tái sử dụng component, theme, utility và cách tương tác hiện có; không tự thiết kế lại một kiểu khác cho mỗi tab. Có thể chọn loại biểu đồ phù hợp dữ liệu nhưng phải giữ phong cách chung.
+- Nếu chưa rõ yêu cầu hiển thị, luồng tương tác hoặc ý nghĩa số liệu, phải hỏi lại ngay và nêu rõ điểm chưa rõ; không tự đoán nghiệp vụ để hoàn thành giao diện.
+
 ## Quy tắc ưu tiên Vuetify (bắt buộc)
 
 - Trước khi tạo một UI element/component mới, phải kiểm tra Vuetify 3 đã có component tương ứng hay chưa.
@@ -110,6 +117,7 @@ export const useDashboardStore = defineStore('dashboard', {
 - Loading state: dùng `v-skeleton-loader` hoặc `v-progress-circular` khi store đang `loading`.
 - Table dữ liệu lớn: dùng `v-data-table` (server-side paging nếu dữ liệu nhiều, gọi API phân trang).
 - Bảng tab PSC/Thu nợ giao ban v2 tham chiếu bố cục tab Thực hiện/Duy trì: tách STT (50px), Mã KPI (110px), Tên KPI (280px), cố định ba cột khi cuộn ngang; tiêu đề căn giữa, tên/mã căn trái, số căn phải và dùng tabular numbers. Bảng chi tiết có tiêu đề nhóm hai tầng, phân cách nhẹ giữa nhóm; màu zebra, hover và dòng KPI được chọn đồng nhất giữa các tab.
+- Tab Thực hiện/Duy trì ghép địa bàn giữa các KPI theo tên chuẩn hóa (bỏ tiền tố VNPT/TTVT/Trung tâm Viễn thông), qua `utils/kpi-v2-territory.ts` tại API adapter. Không dùng chung mã nguồn `237.3xx`/`237.7xx` để ghép cột vì hai bộ mã có thể khác nhau cho cùng địa bàn. `unitCode` ở lớp hiển thị dùng định danh địa bàn ổn định, `sourceUnitCode` giữ nguyên mã DB theo từng KPI và được dùng khi gọi lịch sử tháng. Báo cáo sản lượng dùng cùng định danh để bộ lọc địa bàn đồng nhất; không cộng hay thay đổi giá trị số, không áp dụng chuyển đổi này cho PTM/PSC/Thu nợ.
 
 ## Filter dùng chung
 

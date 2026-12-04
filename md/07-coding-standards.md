@@ -7,6 +7,13 @@
   (husky + lint-staged).
 - Đặt tên biến/hàm tiếng Anh, comment/mô tả nghiệp vụ có thể tiếng Việt nếu cần rõ ràng cho domain đặc thù.
 
+## Làm rõ nghiệp vụ và đối chiếu nguồn dữ liệu (bắt buộc)
+
+- Dữ liệu do nhiều người chuẩn bị, nên mã, tên cột và cách tổ chức dữ liệu có thể khác giữa các bảng/procedure. Phải đối chiếu nguồn thực tế cùng mô tả của người dùng; không mặc định hai nguồn có cùng quy ước.
+- Một địa bàn có hai khối: TTVT (`237.3xx`) và VNPT (`237.7xx`). Không nhầm khối đơn vị với địa bàn, không kết luận mã khác nhau là dữ liệu sai. Tab PTM giữ hai khối riêng, cộng khi chọn cả địa bàn; tab Thực hiện trình bày theo địa bàn, trong đó di động thuộc khối VNPT. Giữ mã nguồn khi gọi dữ liệu, ghép đúng địa bàn khi hiển thị.
+- Khi có thông tin rối, thiếu hoặc mâu thuẫn làm ảnh hưởng kết quả, phải hỏi lại người dùng ngay, chỉ rõ nguồn/cột/hành vi cần xác nhận. Không đoán, tự đổi ý nghĩa số liệu, tự cộng/tách nhóm hoặc dùng số khác thay thế. Chỉ tiếp tục phần phụ thuộc sau khi đã làm rõ; các phần độc lập vẫn có thể thực hiện.
+- Màn hình mới hoặc phần sửa phải theo phong cách các màn hình đã được chấp nhận, theo `04-frontend-vue3.md`.
+
 ## Git
 
 - Nhánh: `main` (production), `develop` (tích hợp), `feature/xxx`, `fix/xxx`.

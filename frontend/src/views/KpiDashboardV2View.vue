@@ -108,14 +108,23 @@ const subscriberMatrix = computed(() => subscriberServices.value.map(service => 
   service,
   entries: subscriberIndicators.value.map(indicator => ({ indicator, row: subscriberChartRows.value.find(row => row.service === service && row.indicator === indicator) })),
 })))
+const subscriberServiceLabel = (service: string) => service.toUpperCase() === 'DIDONG' ? 'Di động' : service
+const subscriberIdentity = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const subscriberAreaIdentity = (name: string) => subscriberIdentity(name.replace(/^(?:VNPT|TTVT|Trung tâm Viễn thông)\s+/i, ''))
 const selectedSubscriberService = computed(() => {
   const kpi = kpis.value.find(item => item.code === selectedKpi.value)
   if (!kpi) return null
-  const key = `${kpi.code} ${kpi.title}`.toUpperCase()
+  const key = subscriberIdentity(`${kpi.code} ${kpi.title}`)
   const services = [...new Set(unitSubscriberRows.value.map(row => row.service))]
-  return services.find(service => key.includes(service.toUpperCase()) || (service.toUpperCase() === 'CAMERA' && /(?:\.|_)CAM(?:_|\b)/.test(key))) ?? null
+  return services.find(service => key.includes(subscriberIdentity(service)) || (service.toUpperCase() === 'CAMERA' && /(?:\.|_)CAM(?:_|\b)/i.test(kpi.code))) ?? null
 })
 const selectedSubscriberUnitRows = computed(() => unitSubscriberRows.value.filter(row => row.service === selectedSubscriberService.value && row.indicator === selectedSubscriberIndicator.value)
+  .map(row => {
+    if (row.service.toUpperCase() !== 'DIDONG') return row
+    // The mobile revenue source can use a different MA_DV for the same named area.
+    const matches = unitRows.value.filter(unit => unit.kpi === selectedKpi.value && subscriberAreaIdentity(unit.unitName) === subscriberAreaIdentity(row.unitName))
+    return matches.length === 1 ? { ...row, unitCode: matches[0]!.unitCode, unitName: matches[0]!.unitName } : row
+  })
   .sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity) || a.unitName.localeCompare(b.unitName, 'vi')))
 const selectedSubscriberUnitDetailRow = computed(() => selectedSubscriberUnitRows.value.find(row => row.unitCode === unitCode.value))
 const subscriberPreviousYear = computed(() => subscriberChartRows.value[0]?.previousYear ?? Number(month.value.slice(0, 4)) - 1)
@@ -275,7 +284,7 @@ const subscriberChartOption = computed(() => adaptChartOptionForTheme({
   legend: { top: 2, selectedMode: false },
   grid: { left: 105, right: 65, top: 42, bottom: 25 },
   xAxis: { type: 'value', min: 0, axisLabel: { formatter: (value: number) => whole.format(value) }, splitLine: { lineStyle: { color: '#e8eef3' } } },
-  yAxis: { type: 'category', inverse: true, data: subscriberServices.value, axisTick: { show: false } },
+  yAxis: { type: 'category', inverse: true, data: subscriberServices.value.map(subscriberServiceLabel), axisTick: { show: false } },
   series: subscriberIndicators.value.map((indicator, index) => ({
     name: subscriberIndicatorLabel(indicator), type: 'bar', barMaxWidth: 24,
     itemStyle: { color: ['#087fbd', '#ee9b32', '#8b61cf', '#16a6a0'][index % 4], borderRadius: [0, 4, 4, 0] },
@@ -430,7 +439,9 @@ watch([scope, unitCode, selectedKpi, month, reportGroup, ptmUnitScope, trendRefr
   }
   trendLoading.value = true
   try {
-    const result = await kpiApi.v2UnitTrend(month.value, selectedKpi.value, unitCode.value, reportGroup.value, ptmUnitScope.value)
+    const selectedRow = rows.value.find(row => row.kpi === selectedKpi.value && row.unitCode === unitCode.value)
+    if (!selectedRow) return
+    const result = await kpiApi.v2UnitTrend(month.value, selectedKpi.value, selectedRow.sourceUnitCode ?? selectedRow.unitCode, reportGroup.value, ptmUnitScope.value)
     if (version === trendVersion) trendRows.value = result.rows
   } catch (cause) {
     if (version === trendVersion) trendError.value = getAuthErrorMessage(cause)
@@ -643,7 +654,7 @@ onMounted(async () => {
                 <v-card class="subscriber-chart-card" elevation="0"><h3>PTM và Hủy theo dịch vụ</h3><p>Số thuê bao tháng {{ subscriberCurrentPeriod }}</p><VChart class="subscriber-chart" :style="{ height: `${Math.max(230, subscriberServices.length * 42 + 65)}px` }" :option="subscriberChartOption" autoresize /></v-card>
                 <v-table class="report-table subscriber-table" density="compact">
                   <thead><tr><th rowspan="2">Dịch vụ</th><th v-for="indicator in subscriberIndicators" :key="indicator" colspan="3">{{ subscriberIndicatorLabel(indicator) }}</th></tr><tr><template v-for="indicator in subscriberIndicators" :key="indicator"><th>{{ subscriberPreviousPeriod }}</th><th>{{ subscriberCurrentPeriod }}</th><th>± / %</th></template></tr></thead>
-                  <tbody><tr v-for="group in subscriberMatrix" :key="group.service"><td>{{ group.service }}</td><template v-for="entry in group.entries" :key="entry.indicator"><td>{{ entry.row?.previousCount == null ? '—' : whole.format(entry.row.previousCount) }}</td><td>{{ entry.row?.currentCount == null ? '—' : whole.format(entry.row.currentCount) }}</td><td :style="{ color: subscriberChangeColor(entry.row) }"><strong>{{ signedCount(entry.row?.change ?? null) }}</strong><small>{{ entry.row ? signedPercent(entry.row) : '—' }}</small></td></template></tr></tbody>
+                  <tbody><tr v-for="group in subscriberMatrix" :key="group.service"><td>{{ subscriberServiceLabel(group.service) }}</td><template v-for="entry in group.entries" :key="entry.indicator"><td>{{ entry.row?.previousCount == null ? '—' : whole.format(entry.row.previousCount) }}</td><td>{{ entry.row?.currentCount == null ? '—' : whole.format(entry.row.currentCount) }}</td><td :style="{ color: subscriberChangeColor(entry.row) }"><strong>{{ signedCount(entry.row?.change ?? null) }}</strong><small>{{ entry.row ? signedPercent(entry.row) : '—' }}</small></td></template></tr></tbody>
                 </v-table>
               </div>
             </template>
@@ -651,7 +662,7 @@ onMounted(async () => {
         </template>
         <template v-else>
           <div class="unit-controls">
-            <v-select v-model="selectedKpi" :items="kpis.map(kpi => ({ title: `${kpi.code} - ${kpi.title}`, value: kpi.code }))" label="Chọn chỉ tiêu KPI" variant="outlined" density="comfortable" hide-details />
+            <v-select v-model="selectedKpi" :items="kpis.map(kpi => ({ title: kpi.title, value: kpi.code }))" label="Chọn chỉ tiêu KPI" variant="outlined" density="comfortable" hide-details />
             <div class="unit-period"><span>Kỳ so sánh</span><v-btn-toggle v-model="unitPeriod" class="unit-period-toggle" mandatory color="primary" density="comfortable" variant="text"><v-btn value="monthly">Trong tháng</v-btn><v-btn value="cumulative">Lũy kế</v-btn><v-btn value="annual">Kế hoạch năm</v-btn></v-btn-toggle></div>
           </div>
           <v-card id="v2-unit-chart" class="unit-chart-card" elevation="0">
@@ -706,17 +717,17 @@ onMounted(async () => {
             <v-alert v-else-if="subscriberError" type="error" variant="tonal" density="compact">{{ subscriberError }}</v-alert>
             <v-alert v-else-if="!unitSubscriberRows.length" type="info" variant="tonal" density="compact">Chưa có số liệu sản lượng thuê bao địa bàn cấp 2 cho {{ monthLabel }}.</v-alert>
             <div v-else class="subscriber-compare">
-              <div class="subscriber-compare-controls"><strong>{{ selectedSubscriberService ?? 'Chưa có dịch vụ tương ứng' }}</strong><v-btn-toggle v-model="selectedSubscriberIndicator" mandatory color="primary" variant="tonal" density="comfortable" divided><v-btn value="PTM">PTM</v-btn><v-btn value="HUY">Hủy</v-btn></v-btn-toggle></div>
+              <div class="subscriber-compare-controls"><strong>{{ selectedSubscriberService ? subscriberServiceLabel(selectedSubscriberService) : 'Chưa có dịch vụ tương ứng' }}</strong><v-btn-toggle v-model="selectedSubscriberIndicator" mandatory color="primary" variant="tonal" density="comfortable" divided><v-btn value="PTM">PTM</v-btn><v-btn value="HUY">Hủy</v-btn></v-btn-toggle></div>
               <v-alert v-if="!selectedSubscriberService" type="info" variant="tonal" density="compact">KPI {{ selectedKpi }} chưa có số liệu sản lượng thuê bao tương ứng.</v-alert>
-              <v-alert v-else-if="!selectedSubscriberUnitRows.length" type="info" variant="tonal" density="compact">Chưa có dữ liệu {{ selectedSubscriberService }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }} cho {{ monthLabel }}.</v-alert>
-              <v-alert v-else-if="unitCode && !selectedSubscriberUnitDetailRow" type="info" variant="tonal" density="compact">Chưa có dữ liệu {{ selectedSubscriberService }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }} của {{ selectedUnitName }}.</v-alert>
+              <v-alert v-else-if="!selectedSubscriberUnitRows.length" type="info" variant="tonal" density="compact">Chưa có dữ liệu {{ selectedSubscriberService ? subscriberServiceLabel(selectedSubscriberService) : '' }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }} cho {{ monthLabel }}.</v-alert>
+              <v-alert v-else-if="unitCode && !selectedSubscriberUnitDetailRow" type="info" variant="tonal" density="compact">Chưa có dữ liệu {{ selectedSubscriberService ? subscriberServiceLabel(selectedSubscriberService) : '' }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }} của {{ selectedUnitName }}.</v-alert>
               <div v-else-if="unitCode" class="subscriber-unit-focus">
-                <v-card class="subscriber-chart-card" elevation="0"><h3>{{ selectedSubscriberService }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }}</h3><p>{{ selectedUnitName }} · nhấn cột để xem tất cả trung tâm</p><VChart class="subscriber-chart" style="height:260px" :option="subscriberUnitDetailOption" autoresize @click="unitCode = null" /></v-card>
+                <v-card class="subscriber-chart-card" elevation="0"><h3>{{ selectedSubscriberService ? subscriberServiceLabel(selectedSubscriberService) : '' }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }}</h3><p>{{ selectedUnitName }} · nhấn cột để xem tất cả trung tâm</p><VChart class="subscriber-chart" style="height:260px" :option="subscriberUnitDetailOption" autoresize @click="unitCode = null" /></v-card>
                 <v-card class="subscriber-focus-numbers" elevation="0"><h3>{{ selectedUnitName }}</h3><div><span>{{ subscriberPreviousPeriod }}</span><strong>{{ selectedSubscriberUnitDetailRow?.previousCount == null ? '—' : whole.format(selectedSubscriberUnitDetailRow.previousCount) }}</strong></div><div><span>{{ subscriberCurrentPeriod }}</span><strong>{{ selectedSubscriberUnitDetailRow?.currentCount == null ? '—' : whole.format(selectedSubscriberUnitDetailRow.currentCount) }}</strong></div><div><span>Tăng giảm</span><strong :style="{ color: subscriberChangeColor(selectedSubscriberUnitDetailRow) }">{{ signedCount(selectedSubscriberUnitDetailRow?.change ?? null) }} <small>{{ selectedSubscriberUnitDetailRow ? signedPercent(selectedSubscriberUnitDetailRow) : '—' }}</small></strong></div></v-card>
               </div>
               <div v-else class="subscriber-compare-grid">
                 <v-card class="subscriber-chart-card subscriber-compare-chart" elevation="0">
-                  <div class="subscriber-compare-chart-title"><strong>Tăng giảm {{ selectedSubscriberService }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }}</strong><small>so với tháng {{ subscriberPreviousPeriod }}</small></div>
+                  <div class="subscriber-compare-chart-title"><strong>Tăng giảm {{ selectedSubscriberService ? subscriberServiceLabel(selectedSubscriberService) : '' }} · {{ subscriberIndicatorLabel(selectedSubscriberIndicator) }}</strong><small>so với tháng {{ subscriberPreviousPeriod }}</small></div>
                   <VChart class="subscriber-chart" :style="{ height: `${selectedSubscriberUnitRows.length * 36}px` }" :option="subscriberUnitCompareOption" autoresize @click="selectSubscriberUnitFromChart" />
                 </v-card>
                 <v-table class="report-table subscriber-compare-table" density="compact">
