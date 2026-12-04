@@ -42,6 +42,11 @@ Mỗi người dùng thuộc tối đa một nhóm vì `LEVEL_ROLE` là một c�
 - Đơn vị toàn tỉnh mã `237`; dùng đúng dòng DB trả về, không cộng các địa bàn để thay thế. Giữ số 0, số âm điều chỉnh nợ và NULL theo nguồn. Tỷ lệ đã là phần trăm, không nhân thêm 100.
 - Kiểm tra DB ngày 01/12/2026: PSC có C4.1_C3 (Fiber), C4.2_C3 (MyTV), 10 tháng 01–10/2026; thu nợ có I2_C3, tháng 10/2026. Các KPI `_C3` mới tự xuất hiện khi có dữ liệu.
 
+## BSC tập thể
+
+- `NBH_CDS_NEW.TONGHOP_KQ_BSC_DV`: `TT`, `MA_DV`, `TEN_DV`, `THANG`, `VIEN_CANH`, `MA_KPI`, `CHITIEU_KPI`, `DVT`, `TRONG_SO`, `CHI_TIEU_GIAO`, `KET_QUA_THUC_HIEN`, `TY_LE_THUC_HIEN`, `DIEM_DAT_DUOC`, `DIEM_BSC`, `KPI_DB`, `NGAY_CAP_NHAT`.
+- Đọc theo THANG bằng bind, lấy lần cập nhật mới nhất theo đơn vị/KPI/KPI_DB. Tổng đơn vị cộng DIEM_BSC đã tính sẵn, không nhân trọng số lại; xếp hạng chung, không giới hạn số đơn vị/KPI và không kiểm tra đã đủ dữ liệu. Nghiệp vụ và API xem `13-bsc.md`.
+
 ## Quy tắc ghi tài khoản
 
 - `MA_ND` là định danh tài khoản và không đổi sau khi tạo.

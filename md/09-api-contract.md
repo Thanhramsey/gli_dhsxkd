@@ -35,6 +35,12 @@ Tất cả response thành công được bọc theo `{ success, data, meta }`. 
 - UI chọn Trong tháng/Lũy kế trong báo cáo và bản đồ; vòng tròn đã thu/còn phải thu và thanh tiến độ theo Trả trước/Trả sau dùng bộ cột tương ứng. Số còn phải thu tháng tính từ tổng phát sinh trừ tổng đã thu; lũy kế lấy nguyên `LK_CON_PHAITHU`. Số âm thể hiện thu vượt. Tỷ lệ và điểm dùng đúng cột DB, không tự suy diễn kế hoạch.
 - Xếp hạng tháng giữ `XEP_HANG`. Nguồn chưa có xếp hạng lũy kế: UI xếp theo `LK_TYLE_THANHTOAN` giảm dần trong từng KPI, giữ đồng hạng khi bằng nhau và ghi rõ hạng theo tỷ lệ. Điểm lũy kế dùng `LK_DIEM`. Bảng cấp tỉnh không hiển thị điểm/hạng. So T−1 chỉ hiển thị trong chế độ tháng.
 
+## BSC tập thể
+
+- `GET /bsc/units`: danh mục `{ units: [{ code, name, group }] }` gồm đầy đủ các phòng/trung tâm/TTVT/VNPT từ `v_donvi_diaban`, độc lập số liệu BSC tháng. Không gồm dòng tổng tỉnh/KXĐ; group là TTVT/VNPT/OTHER. Dùng cho select, không làm thay đổi điểm hoặc hạng trong `/bsc/report`.
+- `GET /bsc/months`: các tháng có dữ liệu từ `TONGHOP_KQ_BSC_DV`.
+- `POST /bsc/report`: body `{ "month": "2026-10" }`, JWT bearer token; trả `{ month, rows, units, updatedAt }` trong envelope chung. `units.score = SUM(DIEM_BSC)` và `units.rank` là hạng chung tất cả đơn vị trong tháng, đồng điểm đồng hạng; frontend lọc không tính lại hạng. Xem schema chi tiết và nghiệp vụ ở `13-bsc.md`.
+
 ## Báo cáo băng rộng (tham số)
 
 Body của `POST /broadband/procedures/:key`:

@@ -61,6 +61,11 @@ export const router = createRouter({
       component: () => import('../views/CnttView.vue'),
     },
     {
+      path: '/bsc',
+      name: 'bsc',
+      component: () => import('../views/BscView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'module-placeholder',
       component: () => import('../views/ModulePlaceholderView.vue'),
