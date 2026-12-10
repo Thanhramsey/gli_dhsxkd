@@ -41,6 +41,16 @@ export const operatingQuickMetrics = {
   ],
 }
 export const operatingDefaultMetric = (group: 'psc' | 'debt') => operatingQuickMetrics[group][0]!.key
+// L2 reports the non-manual collection KPI, not the overall debt balance from I2.
+export const isNonManualDebt = (kpi: string) => kpi.trim().toUpperCase() === 'L2_C3'
+export const debtPaidKey = (kpi: string) => isNonManualDebt(kpi) ? 'TRA_PS' : 'TONG_TRA'
+export const debtPaidTitle = (kpi: string) => isNonManualDebt(kpi) ? 'Đã thu trả sau' : 'Số đã thu'
+export const debtQuickMetrics = (kpi: string) => operatingQuickMetrics.debt.map(field => field.key === 'TONG_TRA'
+  ? { ...field, key: debtPaidKey(kpi), title: debtPaidTitle(kpi) } : field)
+export function debtFields(kpi: string): OperatingField[] {
+  if (!isNonManualDebt(kpi)) return operatingFields.debt
+  return operatingFields.debt.filter(field => ['PHAT_SINH_TS', 'TRA_PS', 'TYLE_THANHTOAN', 'TYLE_HOAN_THANH', 'DIEM'].includes(field.key))
+}
 export function operatingMetricRanks(rows: KpiV2OperatingRow[], key: string): Map<string, number> {
   const values = rows.filter(row => row.metrics[key] != null)
     .sort((a, b) => key === 'TYLE_NGUNG_PSC_LK' ? a.metrics[key]! - b.metrics[key]! : b.metrics[key]! - a.metrics[key]!)
@@ -80,7 +90,7 @@ export function operatingPreviousMonth(month: string): string {
 export function operatingMonthlyChange(current: KpiV2OperatingRow | undefined, previous: KpiV2OperatingRow | undefined, group: 'psc' | 'debt'): number | null {
   if (group === 'psc') return current?.metrics.THUC_TANG_THANG_BC ?? null
   if (!current || !previous || current.kpi !== previous.kpi || current.unitCode !== previous.unitCode || previous.month !== operatingPreviousMonth(current.month)) return null
-  const key = 'TONG_TRA'
+  const key = debtPaidKey(current.kpi)
   const value = current.metrics[key]
   const before = previous.metrics[key]
   return value == null || before == null ? null : value - before
@@ -115,10 +125,11 @@ export function debtRecoverySlices(row: KpiV2OperatingRow | undefined) {
   ].filter(item => item.value > 0)
 }
 export function debtCollectionGroups(row: KpiV2OperatingRow | undefined) {
-  return [
+  const groups = [
     { name: 'Trả trước', debtKey: 'PHAT_SINH_TTC', paidKey: 'TRA_TTC' },
     { name: 'Trả sau', debtKey: 'PHAT_SINH_TS', paidKey: 'TRA_PS' },
-  ].map(item => {
+  ]
+  return groups.filter(item => !row || !isNonManualDebt(row.kpi) || item.debtKey === 'PHAT_SINH_TS').map(item => {
     const debt = row?.metrics[item.debtKey] ?? null
     const paid = row?.metrics[item.paidKey] ?? null
     return { name: item.name, debt, paid, rate: debt != null && debt > 0 && paid != null ? paid / debt * 100 : null }

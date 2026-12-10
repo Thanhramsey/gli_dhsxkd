@@ -7,7 +7,7 @@ import type { KpiMaintenance, KpiPsc, KpiPscProcedure, KpiSummary, KpiTrend, Kpi
 export const kpiApi = {
   async v2OperatingTrend(month: string, kpi: string, unitCode: string, group: 'psc' | 'debt'): Promise<KpiV2OperatingRow[]> {
     const response = await http.post<ApiResponse<{ rows: KpiV2OperatingRow[] }>>('/kpi/v2-operating-trend', { month, kpi, unitCode, group }, { timeout: 120_000 })
-    return response.data.data.rows
+    return group === 'debt' ? normalizeRevenueTerritories(response.data.data.rows) : response.data.data.rows
   },
   async v2Months(group: KpiV2Group = 'actual'): Promise<string[]> {
     const response = await http.get<ApiResponse<{ months: string[] }>>('/kpi/v2-months', { params: { group } })
@@ -16,6 +16,7 @@ export const kpiApi = {
   async v2Report(month: string, group: KpiV2Group = 'actual', unitScope: PtmUnitScope = 'area'): Promise<KpiV2Report> {
     const response = await http.post<ApiResponse<KpiV2Report>>('/kpi/v2-report', { month, group, ...(group === 'ptm' ? { unitScope } : {}) }, { timeout: 120_000 })
     const report = response.data.data
+    if (group === 'debt') return { ...report, operatingRows: normalizeRevenueTerritories(report.operatingRows ?? []) }
     return group === 'actual' || group === 'maintenance' ? { ...report, rows: normalizeRevenueTerritories(report.rows) } : report
   },
   async v2SubscriberReport(month: string): Promise<KpiV2SubscriberReport> {

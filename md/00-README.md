@@ -25,6 +25,7 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 | `07-coding-standards.md` | Coding convention chung, git, review checklist |
 | `12-password-auth.md` | Đăng nhập mật khẩu, bearer token, ghi nhớ phiên và cấp mật khẩu đầu tiên |
 | `13-bsc.md` | Nguồn dữ liệu, tổng điểm/xếp hạng chung, giao diện và bản đồ BSC tập thể |
+| `14-data-security-review.md` | Rà soát SQL injection, kiểm tra bind/proc và các điểm cần xử lý về quyền API/DB |
 
 ## Nguyên tắc AI cần tuân thủ khi code dự án này
 

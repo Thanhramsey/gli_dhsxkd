@@ -73,6 +73,14 @@ Mỗi người dùng thuộc tối đa một nhóm vì `LEVEL_ROLE` là một c�
 
 Hai bảng cũ `NBH_NHOM_ND` và `NBH_NHOM_ND_MENU` không được ứng dụng truy vấn.
 
+## Dữ liệu giao ban v2 — KPI thu nợ L2_C3 (bổ sung 08/12/2026)
+
+- Nguồn `NBH_CDS_NEW.TONGHOP_KPI_THU_NO`, `BIEUDO = Tỷ lệ thu cước không nhân công`. Kiểm tra DB có dữ liệu tháng báo cáo `202611`, tháng dữ liệu `20261001`, gồm toàn tỉnh, 12 địa bàn và TT_KDGP.
+- Khác `I2_C3`, L2 chỉ có `PHAT_SINH_TS`, `TRA_PS`, `TYLE_THANHTOAN`, `TYLE_HOAN_THANH`, `DIEM`/`XEP_HANG`; lũy kế có `LK_PHAT_SINH_TS`, `LK_TRA_PS`, `LK_TYLE_THANHTOAN`, `LK_TYLE_HOAN_THANH`. `LK_DIEM` hiện trống. Không điền 0 vào các cột thiếu.
+- Biểu đồ, tiền trên bảng/bản đồ và so tháng trước của L2 dùng `TRA_PS`, không dùng `TONG_TRA`. Bảng chi tiết chỉ có các cột thuộc KPI này. Cấp tỉnh hiển thị đồng thời I2/L2 (các KPI có dòng toàn tỉnh), không có chọn KPI; dùng chung nút Trong tháng/Lũy kế. Mỗi KPI có bảng phù hợp bộ cột riêng, không có điểm/hạng ở cấp tỉnh. Cấp địa bàn và popup bản đồ giữ chọn KPI. Giữ nhãn theo cột DB (phát sinh/đã thu trả sau), không suy diễn phần chênh thành còn nợ hay thu nhân công, không tạo biểu đồ cơ cấu đã thu/chưa thu từ các cột tổng trống. I2 giữ bộ cột tổng/trả trước/trả sau như cũ.
+- Mã địa bàn L2 là VNPT `237.7xx`, I2 là TTVT `237.3xx`. FE dùng `normalizeRevenueTerritories` để đồng nhất định danh hiển thị theo tên, không cộng hai KPI. `sourceUnitCode` giữ MA_DV nguồn; lịch sử gửi đúng mã nguồn của KPI đang chọn, không gửi mã `area:*` xuống DB.
+- Kiểm tra FE: `node --test tests/kpi-operating.test.cjs`; BE: `vitest run src/modules/kpi/kpi.operating.spec.ts`.
+
 ## Dữ liệu giao ban v2 — Doanh thu PTM
 
 - Tab `Doanh thu PTM` gọi `NBH_CDS_NEW.BCGIAOBAN_GLI.SP_VIEW_PTM(P_MONTH, RSOUT)` với `P_MONTH` dạng `YYYYMM` bằng Oracle bind variable.

@@ -87,6 +87,7 @@ export interface KpiV2PtmUnitContribution {
 }
 
 export interface KpiV2OperatingRow {
+  sourceUnitCode?: string
   kpi: string
   unitCode: string
   unitName: string

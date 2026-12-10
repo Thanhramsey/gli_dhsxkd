@@ -8,6 +8,14 @@ gọi đúng procedure, truyền đúng tham số, và map dữ liệu trả v�
 
 ## Driver
 
+### Quy tắc chống SQL injection
+
+- Giá trị từ HTTP hoặc dữ liệu cấu hình phải truyền bằng bind, không nối vào SQL/PLSQL. DTO validation không thay thế binding.
+- Tên bảng/cột/procedure không bind được: chọn từ allowlist server; kiểm tra định danh trước khi dựng PL/SQL. Không nhận tên bảng hoặc SQL tùy ý từ client.
+- SQL động trong proc phải bind giá trị bằng `USING`; phần định danh động chỉ được sinh từ nguồn cố định/đã kiểm tra.
+- `STRING_SQL` của cấu hình báo cáo hiện chỉ lưu/đọc; trước khi thêm chức năng chạy phải rà quyền và SQL injection riêng.
+- Tài khoản runtime nên tách chủ schema, chỉ được cấp quyền cần thiết. Xem kết quả rà soát và giới hạn tại `14-data-security-review.md`.
+
 - Dùng `oracledb` (node-oracledb) bản mới nhất hỗ trợ Thin mode (không cần cài Oracle Instant Client) nếu phù hợp
   với version DB; nếu DB dùng tính năng cần Thick mode thì mới cấu hình Instant Client.
 - Kết nối qua **connection pool**, không dùng single connection cho production.

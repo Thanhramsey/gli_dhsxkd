@@ -6,6 +6,18 @@ import { KpiService } from './kpi.service.js';
 import { KpiV2ReportQueryDto } from './kpi-v2-group-query.dto.js';
 
 describe('PSC and debt reports', () => {
+  it('returns sparse L2_C3 amounts and cumulative values without substituting totals or scores', async () => {
+    const executeQuery = vi.fn().mockResolvedValue([{ KPI: 'L2_C3', MA_DV: '237.701', TEN_DV: 'An Khê',
+      BIEUDO: 'Tỷ lệ thu cước không nhân công', THANG: '202611', DATA_MONTH: '20261001',
+      PHAT_SINH_TS: 1419947525, TRA_PS: 1110527716, TYLE_THANHTOAN: 78.21,
+      TYLE_HOAN_THANH: 109.92, DIEM: 5, XEP_HANG: 5,
+      LK_PHAT_SINH_TS: 13893482929, LK_TRA_PS: 6669221559, LK_TYLE_THANHTOAN: 48, LK_TYLE_HOAN_THANH: 67.47 }]);
+    const report = await new KpiService({ executeQuery } as unknown as OracleService).v2Report('2026-11', 'debt');
+    expect(report.operatingRows?.[0]).toMatchObject({ kpi: 'L2_C3', unitCode: '237.701', rank: 5,
+      metrics: { PHAT_SINH_TS: 1419947525, TRA_PS: 1110527716, TONG_TRA: null, TONG_PHAT_SINH: null,
+        TRA_TTC: null, LK_PHAT_SINH_TS: 13893482929, LK_TRA_PS: 6669221559, LK_DIEM: null } });
+    expect(executeQuery.mock.calls[0]?.[1].reportMonth.val).toBe('202611');
+  });
   it.each(['psc', 'debt'] as const)('accepts %s in DTO and reads available report months from THANG', async group => {
     expect(await validate(plainToInstance(KpiV2ReportQueryDto, { group, month: '2026-10' }))).toEqual([]);
     const executeQuery = vi.fn().mockResolvedValue([{ REPORT_MONTH: '202610' }]);

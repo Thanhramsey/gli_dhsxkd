@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { kpiApi } from '../api/kpi.api'
 import { getAuthErrorMessage } from '../api/auth.api'
 import type { KpiV2Group, KpiV2Row, KpiV2OperatingRow, PtmUnitScope } from '../types/kpi'
-import { operatingRowsForPeriod, operatingFields, operatingQuickMetrics, operatingMetricKey, operatingMetricRanks, formatOperating, operatingUnitLabel, type OperatingPeriod } from '../utils/kpi-operating'
+import { debtFields, debtPaidKey, debtQuickMetrics, operatingRowsForPeriod, operatingFields, operatingQuickMetrics, operatingMetricKey, operatingMetricRanks, formatOperating, operatingUnitLabel, type OperatingPeriod } from '../utils/kpi-operating'
 import type { TerritoryMapArea } from '../types/territory-map'
 import TerritoryMapChart from './charts/TerritoryMapChart.vue'
 import wardGeoJson from '../assets/gia-lai-wards.json'
@@ -49,14 +49,14 @@ const operatingGroup = computed(() => props.group === 'psc' || props.group === '
 const metric = ref('')
 const operatingPeriod = ref<OperatingPeriod>('monthly')
 const displayedOperatingRows = computed(() => operatingRowsForPeriod(localOperatingRows.value, operatingGroup.value ?? 'psc', operatingPeriod.value))
-const metricFields = computed(() => operatingGroup.value ? operatingFields[operatingGroup.value].filter(field => field.unit !== 'point') : [])
-const quickMetrics = computed(() => operatingQuickMetrics[operatingGroup.value ?? 'psc'])
+const metricFields = computed(() => operatingGroup.value ? (operatingGroup.value === 'debt' ? debtFields(localKpi.value) : operatingFields.psc).filter(field => field.unit !== 'point') : [])
+const quickMetrics = computed(() => operatingGroup.value === 'debt' ? debtQuickMetrics(localKpi.value) : operatingQuickMetrics.psc)
 const metricField = computed(() => metricFields.value.find(field => field.key === (operatingGroup.value === 'debt' ? 'TYLE_THANHTOAN' : operatingMetricKey('psc', metric.value, operatingPeriod.value))) ?? metricFields.value[0])
-const debtFocusFields = ['TONG_TRA', 'CON_PHAITHU', 'TYLE_THANHTOAN', 'TYLE_HOAN_THANH'].map(key => operatingFields.debt.find(field => field.key === key)!)
+const debtFocusFields = computed(() => [debtPaidKey(localKpi.value), 'CON_PHAITHU', 'TYLE_THANHTOAN', 'TYLE_HOAN_THANH'].flatMap(key => debtFields(localKpi.value).filter(field => field.key === key)))
 const focusContextField = computed(() => {
   if (!operatingGroup.value) return undefined
   const key = metricField.value?.unit === 'percent'
-    ? operatingGroup.value === 'psc' ? operatingMetricKey('psc', 'PSC_THANG_BC', operatingPeriod.value) : 'TONG_TRA'
+    ? operatingGroup.value === 'psc' ? operatingMetricKey('psc', 'PSC_THANG_BC', operatingPeriod.value) : debtPaidKey(localKpi.value)
     : operatingGroup.value === 'psc' ? 'TYLE_NGUNG_PSC_LK' : 'TYLE_THANHTOAN'
   return metricFields.value.find(field => field.key === key)
 })
@@ -131,7 +131,7 @@ watch(detailsMenuOpen, open => {
   const row = operatingRowFor(focusedUnit.value.code)
   metricDetails.value = {
     name: focusedUnit.value.name,
-    rows: operatingFields[operatingGroup.value].map(field => ({ key: field.key, title: field.title,
+    rows: (operatingGroup.value === 'debt' ? debtFields(localKpi.value) : operatingFields.psc).map(field => ({ key: field.key, title: field.title,
       value: `${formatOperating(row?.metrics[field.key], field.unit)}${field.unit === 'percent' ? '' : ` ${operatingUnitLabel(field)}`}` })),
   }
 })

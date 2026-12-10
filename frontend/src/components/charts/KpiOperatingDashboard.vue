@@ -7,13 +7,17 @@ import { getAuthErrorMessage } from '../../api/auth.api'
 import type { KpiV2OperatingRow } from '../../types/kpi'
 import { adaptChartOptionForTheme } from '../../utils/chart-theme'
 import { kpiServiceColor } from '../../utils/kpi-service-color'
-import { operatingRowsForPeriod, operatingFields as fieldsByGroup, operatingDefaultMetric, operatingMetricKey, operatingPreviousMonth, operatingMonthlyChange, operatingRankColor, operatingRankColors, debtRecoverySlices, debtCollectionGroups, formatOperating as format, operatingUnitLabel as unitLabel, type OperatingPeriod } from '../../utils/kpi-operating'
+import { debtFields, debtPaidKey, debtPaidTitle, isNonManualDebt, operatingRowsForPeriod, operatingFields as fieldsByGroup, operatingDefaultMetric, operatingMetricKey, operatingPreviousMonth, operatingMonthlyChange, operatingRankColor, operatingRankColors, formatOperating as format, operatingUnitLabel as unitLabel, type OperatingPeriod } from '../../utils/kpi-operating'
+import KpiDebtProvinceReport from './KpiDebtProvinceReport.vue'
 import '../../plugins/echarts'
 
 const props = defineProps<{ rows: KpiV2OperatingRow[]; group: 'psc' | 'debt'; month: string; scope: 'province' | 'unit'; unitCode: string | null; selectedKpi: string }>()
 const emit = defineEmits<{ 'update:selectedKpi': [value: string]; selectUnit: [value: string | null] }>()
 const theme = useTheme()
-const fields = computed(() => fieldsByGroup[props.group])
+const nonManualDebt = computed(() => props.group === 'debt' && isNonManualDebt(props.selectedKpi))
+const paidKey = computed(() => debtPaidKey(props.selectedKpi))
+const paidTitle = computed(() => debtPaidTitle(props.selectedKpi))
+const fields = computed(() => props.group === 'debt' ? debtFields(props.selectedKpi) : fieldsByGroup.psc)
 const tableFields = computed(() => fields.value.filter(field => props.scope !== 'province' || field.key !== 'DIEM'))
 const hasMonthlyComparison = computed(() => props.scope === 'unit' && props.group === 'debt' && period.value === 'monthly')
 const groupStart = (key: string) => (props.group === 'psc'
@@ -57,35 +61,18 @@ const selectedRows = computed(() => displayedRows.value.filter(row => row.kpi ==
 const summaryRow = computed(() => selectedRows.value.find(row => row.unitCode === (props.scope === 'unit' && props.unitCode ? props.unitCode : '237')))
 const unitName = computed(() => props.unitCode ? displayedRows.value.find(row => row.unitCode === props.unitCode)?.unitName ?? props.unitCode : 'Toàn tỉnh')
 const comparisonRows = computed(() => selectedRows.value.filter(row => row.unitCode !== '237').sort((a, b) => (a.rank && a.rank > 0 ? a.rank : Infinity) - (b.rank && b.rank > 0 ? b.rank : Infinity) || a.unitName.localeCompare(b.unitName, 'vi')))
-const tableRows = computed(() => displayedRows.value.filter(row => row.unitCode === (props.scope === 'province' ? '237' : props.unitCode)))
+const tableRows = computed(() => displayedRows.value.filter(row => row.unitCode === (props.scope === 'province' ? '237' : props.unitCode) && (props.group !== 'debt' || row.kpi === props.selectedKpi)))
 const matrixUnits = computed(() => [...new Map(displayedRows.value.filter(row => row.unitCode !== '237').map(row => [row.unitCode, { code: row.unitCode, name: row.unitName.replace(/^Trung tâm Viễn thông\s*/i, '') }])).values()].sort((a, b) => (comparisonRows.value.find(row => row.unitCode === a.code)?.rank ?? Infinity) - (comparisonRows.value.find(row => row.unitCode === b.code)?.rank ?? Infinity)))
 const matrixRow = (kpi: string, code: string) => displayedRows.value.find(row => row.kpi === kpi && row.unitCode === code)
 const matrixValue = (kpi: string, code: string, key: string, unit: 'count' | 'money' | 'percent' | 'point') => format(matrixRow(kpi, code)?.metrics[operatingMetricKey(props.group, key, period.value)], unit)
 const isHistory = computed(() => props.scope === 'unit' && !!props.unitCode)
 const provinceRows = computed(() => displayedRows.value.filter(row => row.unitCode === '237'))
-const provinceComposition = computed(() => props.group === 'psc'
-  ? provinceRows.value.map(row => ({ name: row.chartName.replace(/^Tỷ lệ thuê bao\s*/i, '').replace(/\s*ngưng PSC\/PSC.*$/i, ''), value: row.metrics[operatingMetricKey('psc', 'PSC_THANG_BC', period.value)], color: kpiServiceColor(row.kpi, row.chartName) }))
-  : debtRecoverySlices(summaryRow.value))
-const debtBalance = computed(() => summaryRow.value?.metrics.CON_PHAITHU ?? null)
-const debtGroups = computed(() => debtCollectionGroups(summaryRow.value))
-const debtRateColor = (rate: number | null) => rate == null ? '#8193a3' : rate < 0 ? '#d5424b' : rate >= 100 ? '#20984f' : '#d18a22'
-const debtRateOptions = computed(() => debtGroups.value.map(group => adaptChartOptionForTheme({
-  textStyle: { fontFamily: 'Be Vietnam Pro, sans-serif', color: '#244252' },
-  grid: { left: 25, right: 35, top: 24, bottom: 26 },
-  tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#d5e2ed', textStyle: { color: '#244252', fontFamily: 'Be Vietnam Pro, sans-serif' }, formatter: () => `${group.name}<br/>Phát sinh: ${format(group.debt, 'money')} triệu đồng<br/>Đã thu: ${format(group.paid, 'money')} triệu đồng<br/>Tỷ lệ thu: ${format(group.rate, 'percent')}` },
-  xAxis: { type: 'value', min: Math.floor(Math.min(0, ...debtGroups.value.map(item => item.rate ?? 0)) * 1.1 / 10) * 10, max: Math.ceil(Math.max(100, ...debtGroups.value.map(item => item.rate ?? 0)) * 1.1 / 10) * 10, axisLabel: { fontSize: 10, formatter: (value: number) => `${nf.format(value)}%` }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
-  yAxis: { type: 'category', data: [group.name], show: false },
-  series: [
-    { name: 'Phát sinh (100%)', type: 'bar', data: [100], barWidth: 20, silent: true, itemStyle: { color: theme.global.current.value.dark ? '#344756' : '#e8eef3', borderRadius: 4 } },
-    { name: 'Tỷ lệ thu', type: 'bar', data: [group.rate], barWidth: 20, barGap: '-100%', itemStyle: { color: debtRateColor(group.rate), borderRadius: 4 },
-      markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '100%', position: 'end', fontSize: 10, color: theme.global.current.value.dark ? '#b8cbd8' : '#526a7b' }, lineStyle: { color: '#8193a3', width: 1.5, type: 'dashed' }, data: [{ xAxis: 100 }] } },
-  ],
-}, theme.global.current.value.dark)))
+const provinceComposition = computed(() => provinceRows.value.map(row => ({ name: row.chartName.replace(/^Tỷ lệ thuê bao\s*/i, '').replace(/\s*ngưng PSC\/PSC.*$/i, ''), value: row.metrics[operatingMetricKey('psc', 'PSC_THANG_BC', period.value)], color: kpiServiceColor(row.kpi, row.chartName) })))
 const compositionItems = computed(() => provinceComposition.value.some(item => item.value != null && item.value < 0) ? [] : provinceComposition.value.filter((item): item is typeof item & { value: number } => item.value != null && item.value > 0))
 const compositionTotal = computed(() => compositionItems.value.reduce((total, item) => total + item.value, 0))
 const compositionOption = computed(() => adaptChartOptionForTheme({
   textStyle: { fontFamily: 'Be Vietnam Pro, sans-serif' },
-  tooltip: { trigger: 'item', formatter: ({ name, value, percent }: { name: string; value: number; percent: number }) => `${name}: ${format(value, props.group === 'psc' ? 'count' : 'money')} ${props.group === 'psc' ? 'thuê bao' : 'triệu đồng'} (${nf.format(percent)}%)` },
+  tooltip: { trigger: 'item', formatter: ({ name, value, percent }: { name: string; value: number; percent: number }) => `${name}: ${format(value, 'count')} ${props.group === 'psc' ? 'thuê bao' : 'triệu đồng'} (${nf.format(percent)}%)` },
   series: [{ type: 'pie', radius: ['54%', '76%'], center: ['50%', '49%'], label: { show: false }, itemStyle: { borderWidth: 3, borderColor: theme.global.current.value.dark ? '#1c2c38' : '#fff' },
     data: compositionItems.value.map(item => ({ name: item.name, value: item.value, itemStyle: { color: item.color } })) }],
 }, theme.global.current.value.dark))
@@ -123,7 +110,8 @@ watch(() => [props.group, props.month, props.scope, props.unitCode, props.select
   if (!isHistory.value || !props.selectedKpi) return
   loadingHistory.value = true
   try {
-    const result = await kpiApi.v2OperatingTrend(props.month, props.selectedKpi, props.scope === 'unit' && props.unitCode ? props.unitCode : '237', props.group)
+    const sourceCode = selectedRows.value.find(row => row.unitCode === props.unitCode)?.sourceUnitCode ?? props.unitCode
+    const result = await kpiApi.v2OperatingTrend(props.month, props.selectedKpi, props.scope === 'unit' && sourceCode ? sourceCode : '237', props.group)
     if (version === requestVersion) history.value = result
   } catch (cause) { if (version === requestVersion) historyError.value = getAuthErrorMessage(cause) }
   finally { if (version === requestVersion) loadingHistory.value = false }
@@ -145,7 +133,7 @@ const debtUnitOption = computed(() => {
         const item = items[params[0]?.dataIndex ?? -1]
         if (!item) return ''
         const safe = item.label.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
-        return `${safe}<br/>Số đã thu: ${format(item.row?.metrics.TONG_TRA, 'money')} triệu đồng<br/>Tỷ lệ thanh toán: ${format(item.row?.metrics.TYLE_THANHTOAN, 'percent')}<br/>Tỷ lệ hoàn thành: ${format(item.row?.metrics.TYLE_HOAN_THANH, 'percent')}<br/>Điểm: ${format(item.row?.metrics.DIEM, 'point')}<br/>Hạng: ${item.row?.rank && item.row.rank > 0 ? item.row.rank : '—'}`
+        return `${safe}<br/>${paidTitle.value}: ${format(item.row?.metrics[paidKey.value], 'money')} triệu đồng<br/>Tỷ lệ thanh toán: ${format(item.row?.metrics.TYLE_THANHTOAN, 'percent')}<br/>Tỷ lệ hoàn thành: ${format(item.row?.metrics.TYLE_HOAN_THANH, 'percent')}<br/>Điểm: ${format(item.row?.metrics.DIEM, 'point')}<br/>Hạng: ${item.row?.rank && item.row.rank > 0 ? item.row.rank : '—'}`
       } },
     grid: { left: 65, right: 70, top: 35, bottom: ranking ? 110 : 45 },
     xAxis: { type: 'category', data: items.map(item => item.label), axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, width: 95, overflow: 'truncate',
@@ -157,7 +145,7 @@ const debtUnitOption = computed(() => {
       { type: 'value', name: 'Tỷ lệ (%)', position: 'right', min: 0, axisLabel: { formatter: (value: number) => `${nf.format(value)}%` }, splitLine: { show: false } },
     ],
     series: [
-      { name: 'Số đã thu', type: 'bar', yAxisIndex: 0, barMaxWidth: 42, cursor: 'pointer', data: items.map(item => ({ value: item.row?.metrics.TONG_TRA == null ? null : item.row.metrics.TONG_TRA / 1_000_000, itemStyle: { color: ranking && item.row ? rankColor(item.row) : '#1674c6', borderRadius: [4, 4, 0, 0] } })) },
+      { name: paidTitle.value, type: 'bar', yAxisIndex: 0, barMaxWidth: 42, cursor: 'pointer', data: items.map(item => { const value = item.row?.metrics[paidKey.value]; return { value: value == null ? null : value / 1_000_000, itemStyle: { color: ranking && item.row ? rankColor(item.row) : '#1674c6', borderRadius: [4, 4, 0, 0] } } }) },
       { name: 'Tỷ lệ thanh toán', type: 'line', yAxisIndex: 1, connectNulls: false, symbol: 'circle', symbolSize: 7, cursor: 'pointer', lineStyle: { width: 2.5, color: '#16a6a0' }, itemStyle: { color: '#16a6a0' }, data: items.map(item => item.row?.metrics.TYLE_THANHTOAN ?? null), markLine: { silent: true, symbol: 'none', label: { formatter: '100%', position: 'end', color: '#8193a3', fontSize: 10 }, lineStyle: { color: '#8193a3', type: 'dotted', width: 1 }, data: [{ yAxis: 100 }] } },
       { name: 'Tỷ lệ hoàn thành', type: 'line', yAxisIndex: 1, connectNulls: false, symbol: 'diamond', symbolSize: 8, cursor: 'pointer', lineStyle: { width: 2.5, color: lineColor, type: 'dashed' }, itemStyle: { color: lineColor }, data: items.map(item => item.row?.metrics.TYLE_HOAN_THANH ?? null) },
     ],
@@ -219,22 +207,21 @@ function selectTable(row: KpiV2OperatingRow) {
     <v-alert v-if="group === 'debt'" class="mb-4" type="info" variant="tonal" density="compact">Tháng báo cáo {{ monthLabel }} · dữ liệu tháng T−1: {{ previousMonthLabel }}.</v-alert>
     <div v-if="scope === 'unit'" class="operating-controls">
       <v-autocomplete :model-value="selectedKpi" :items="kpiOptions" label="Chọn chỉ tiêu KPI" variant="outlined" density="compact" hide-details @update:model-value="emit('update:selectedKpi', $event)" />
-      <div class="operating-quick-metrics unit-period"><span>Kỳ số liệu</span><v-btn-toggle v-model="period" mandatory color="primary" variant="tonal" density="comfortable" class="operating-metric-toggle"><v-btn value="monthly">Trong tháng</v-btn><v-btn value="cumulative">Lũy kế</v-btn></v-btn-toggle></div>
+      <div v-if="scope === 'unit'" class="operating-quick-metrics unit-period"><span>Kỳ số liệu</span><v-btn-toggle v-model="period" mandatory color="primary" variant="tonal" density="comfortable" class="operating-metric-toggle"><v-btn value="monthly">Trong tháng</v-btn><v-btn value="cumulative">Lũy kế</v-btn></v-btn-toggle></div>
       <v-btn v-if="scope === 'unit' && unitCode" variant="tonal" color="primary" prepend-icon="mdi-arrow-left" @click="emit('selectUnit', null)">Tất cả địa bàn</v-btn>
     </div>
     <div v-if="scope === 'province'" class="operating-quick-metrics province-period">
       <v-btn-toggle v-if="scope === 'province'" v-model="period" mandatory color="primary" variant="tonal" density="comfortable" class="operating-metric-toggle"><v-btn value="monthly">Trong tháng</v-btn><v-btn value="cumulative">Lũy kế</v-btn></v-btn-toggle>
     </div>
-    <div v-if="scope === 'province'" class="operating-province-charts">
+    <KpiDebtProvinceReport v-if="scope === 'province' && group === 'debt'" :rows="provinceRows" :month="month" :period="period" />
+    <div v-else-if="scope === 'province'" class="operating-province-charts">
       <v-card class="panel province-panel" elevation="0">
-        <h3>{{ group === 'psc' ? 'Cơ cấu thuê bao PSC' : 'Tiến độ thu nợ toàn tỉnh' }} · {{ monthLabel }}</h3>
-        <p>{{ period === 'cumulative' ? 'Lũy kế đến kỳ dữ liệu' : group === 'psc' ? 'Trong tháng' : `Dữ liệu tháng ${previousMonthLabel}` }}</p>
-        <div v-if="compositionItems.length" class="recovery-visual"><VChart :option="compositionOption" style="height:260px" autoresize /><div v-if="group === 'debt'" class="recovery-center"><span>Tỷ lệ thanh toán</span><strong>{{ format(summaryRow?.metrics.TYLE_THANHTOAN, 'percent') }}</strong></div></div>
+        <h3>Cơ cấu thuê bao PSC · {{ monthLabel }}</h3><p>{{ period === 'cumulative' ? 'Lũy kế đến kỳ dữ liệu' : 'Trong tháng' }}</p>
+        <VChart v-if="compositionItems.length" :option="compositionOption" style="height:260px" autoresize />
         <v-alert v-else class="ma-4" type="info" variant="tonal" density="compact">Chưa có số liệu cơ cấu phù hợp.</v-alert>
-        <div class="composition-legend"><div v-for="item in compositionItems" :key="item.name"><i :style="{ background: item.color }" /><span><strong>{{ item.name }}</strong><small>{{ format(item.value, group === 'psc' ? 'count' : 'money') }} {{ group === 'psc' ? 'thuê bao' : 'triệu đồng' }}</small></span><b>{{ nf.format(item.value / compositionTotal * 100) }}%</b></div></div>
-        <div v-if="group === 'debt'" class="debt-summary"><div><span>Tổng phát sinh</span><strong>{{ format(summaryRow?.metrics.TONG_PHAT_SINH, 'money') }} <small>triệu đồng</small></strong></div><div><span>{{ debtBalance != null && debtBalance < 0 ? 'Thu vượt' : 'Còn phải thu' }}</span><strong>{{ format(debtBalance == null ? null : Math.abs(debtBalance), 'money') }} <small>triệu đồng</small></strong></div><div><span>Tỷ lệ hoàn thành</span><strong>{{ format(summaryRow?.metrics.TYLE_HOAN_THANH, 'percent') }}</strong></div></div>
+        <div class="composition-legend"><div v-for="item in compositionItems" :key="item.name"><i :style="{ background: item.color }" /><span><strong>{{ item.name }}</strong><small>{{ format(item.value, 'count') }} thuê bao</small></span><b>{{ nf.format(item.value / compositionTotal * 100) }}%</b></div></div>
       </v-card>
-      <v-card class="panel province-panel" elevation="0"><h3>{{ group === 'psc' ? 'Tỷ lệ ngưng PSC lũy kế theo dịch vụ' : 'Tỷ lệ thu trả trước / trả sau' }}</h3><p>{{ monthLabel }} · {{ group === 'psc' ? 'Càng thấp càng tốt' : 'Đã thu / phát sinh · ' + (cumulativeDebt ? 'Lũy kế' : 'Trong tháng') }}</p><VChart v-if="group === 'psc'" :option="provinceComparisonOption" :style="{ height: `${Math.max(340, provinceRows.length * 55 + 90)}px` }" autoresize @click="selectProvinceChart" /><div v-else class="debt-rate-groups"><div v-for="(item, index) in debtGroups" :key="item.name" class="debt-rate-group"><div class="debt-rate-heading"><strong>{{ item.name }}</strong><b :style="{ color: debtRateColor(item.rate) }">{{ format(item.rate, 'percent') }}</b></div><div class="debt-rate-amounts"><span>Phát sinh <strong>{{ format(item.debt, 'money') }}</strong></span><span>Đã thu <strong>{{ format(item.paid, 'money') }}</strong></span><small>triệu đồng</small></div><VChart v-if="item.rate != null" :option="debtRateOptions[index]" style="height:90px" autoresize /><p v-else class="debt-rate-empty">Chưa có số nợ hợp lệ để tính tỷ lệ.</p></div></div></v-card>
+      <v-card class="panel province-panel" elevation="0"><h3>Tỷ lệ ngưng PSC lũy kế theo dịch vụ</h3><p>{{ monthLabel }} · Càng thấp càng tốt</p><VChart :option="provinceComparisonOption" :style="{ height: `${Math.max(340, provinceRows.length * 55 + 90)}px` }" autoresize @click="selectProvinceChart" /></v-card>
     </div>
     <template v-else-if="group === 'psc'">
       <v-card class="panel ranking-panel psc-panel mb-5" elevation="0">
@@ -251,16 +238,17 @@ function selectTable(row: KpiV2OperatingRow) {
     <v-alert v-if="isHistory && !loadingHistory && !historyError && !history.length" class="mb-3" type="info" variant="tonal" density="compact">Chưa có số liệu diễn biến cho đơn vị và KPI đang chọn.</v-alert>
     <v-card v-else-if="!isHistory || !historyError" class="panel ranking-panel mb-5" elevation="0">
       <h3>{{ isHistory ? 'Diễn biến' : 'Xếp hạng địa bàn' }}: {{ kpiTitle }}</h3>
-      <p>{{ isHistory ? `Năm ${month.slice(0, 4)} · ${unitName}` : monthLabel }} · {{ cumulativeDebt ? 'Lũy kế · xếp theo tỷ lệ thanh toán' : 'Trong tháng' }} · cột: số đã thu (triệu đồng) · đường: tỷ lệ (%)</p>
+      <p>{{ isHistory ? `Năm ${month.slice(0, 4)} · ${unitName}` : monthLabel }} · {{ cumulativeDebt ? 'Lũy kế · xếp theo tỷ lệ thanh toán' : 'Trong tháng' }} · cột: {{ paidTitle }} (triệu đồng) · đường: tỷ lệ (%)</p>
       <div class="rank-legend debt-combo-legend">
         <template v-if="!isHistory"><span><i :style="{ background: operatingRankColors.top }" />Top 3</span><span><i :style="{ background: operatingRankColors.achieved }" />Đạt kế hoạch</span><span><i :style="{ background: operatingRankColors.warning }" />Chưa đạt kế hoạch</span><span><i :style="{ background: operatingRankColors.bottom }" />3 hạng cuối</span><span><i :style="{ background: operatingRankColors.noPlan }" />Chưa xếp hạng</span></template>
-        <span v-else><i style="background:#1674c6" />Số đã thu</span>
+        <span v-else><i style="background:#1674c6" />{{ paidTitle }}</span>
         <span><i class="debt-line-key" style="border-color:#16a6a0" />Tỷ lệ thanh toán</span>
         <span><i class="debt-line-key is-dashed" :style="{ borderColor: theme.global.current.value.dark ? '#A5B4FC' : '#4338CA' }" />Tỷ lệ hoàn thành</span>
       </div>
       <div class="ranking-scroll"><VChart :option="debtUnitOption" :style="{ height: '430px', minWidth: isHistory ? '700px' : `${Math.max(880, chartRows.length * 105)}px` }" autoresize @click="selectChart" /></div>
     </v-card>
     </template>
+    <template v-if="scope !== 'province' || group !== 'debt'">
     <div class="section-heading"><h2>1. {{ group === 'psc' ? 'BÁO CÁO PSC' : 'BÁO CÁO THU NỢ' }} {{ scope === 'province' ? 'TOÀN TỈNH' : 'ĐỊA BÀN CẤP 2' }}</h2><small>{{ monthLabel }} · {{ group === 'debt' ? 'Số tiền: triệu đồng · dữ liệu T−1' : 'Sản lượng: thuê bao' }}</small></div>
     <v-progress-linear v-if="loadingPrevious" class="mb-2" indeterminate color="primary" />
     <v-alert v-if="previousError" class="mb-3" type="warning" variant="tonal" density="compact">Không lấy được dữ liệu so sánh {{ previousMonthLabel }}: {{ previousError }} <v-btn size="small" variant="text" @click="previousError = ''">Đóng</v-btn></v-alert>
@@ -269,8 +257,13 @@ function selectTable(row: KpiV2OperatingRow) {
       <thead><tr><th scope="col">STT</th><th scope="col">Mã KPI</th><th scope="col">Tên KPI</th><th v-for="unit in matrixUnits" :key="unit.code" scope="col">{{ unit.name }}</th></tr></thead>
       <tbody><tr v-for="(item, index) in kpiOptions" :key="item.value" :class="{ selected: item.value === selectedKpi }" tabindex="0" @click="emit('update:selectedKpi', item.value)" @keydown.enter.prevent="emit('update:selectedKpi', item.value)" @keydown.space.prevent="emit('update:selectedKpi', item.value)">
         <td>{{ index + 1 }}</td><td>{{ item.value }}</td><td>{{ displayedRows.find(row => row.kpi === item.value)?.chartName }}</td>
-        <td v-for="unit in matrixUnits" :key="unit.code"><strong class="cell-amount">{{ matrixValue(item.value, unit.code, group === 'psc' ? 'PSC_THANG_BC' : 'TONG_TRA', group === 'psc' ? 'count' : 'money') }}</strong><small v-if="!cumulativeDebt" class="monthly-change" :style="{ color: changeColor(displayedChange(item.value, unit.code)) }" :title="group === 'psc' ? period === 'cumulative' ? 'Thực tăng lũy kế' : 'Thực tăng so tháng trước' : `So tháng báo cáo ${previousMonthLabel}`"><v-icon :icon="changeIcon(displayedChange(item.value, unit.code))" size="13" />{{ loadingPrevious ? '…' : changeText(displayedChange(item.value, unit.code)) }} <span>{{ group === 'psc' && period === 'cumulative' ? 'thực tăng lũy kế' : `so ${previousMonthLabel}` }}</span></small><small>{{ group === 'psc' ? 'Ngưng PSC' : 'Thanh toán' }} {{ matrixValue(item.value, unit.code, group === 'psc' ? 'TYLE_NGUNG_PSC_LK' : 'TYLE_THANHTOAN', 'percent') }} · Điểm {{ matrixValue(item.value, unit.code, 'DIEM', 'point') }}</small></td>
+        <td v-for="unit in matrixUnits" :key="unit.code"><strong class="cell-amount">{{ matrixValue(item.value, unit.code, group === 'psc' ? 'PSC_THANG_BC' : debtPaidKey(item.value), group === 'psc' ? 'count' : 'money') }}</strong><small v-if="!cumulativeDebt" class="monthly-change" :style="{ color: changeColor(displayedChange(item.value, unit.code)) }" :title="group === 'psc' ? period === 'cumulative' ? 'Thực tăng lũy kế' : 'Thực tăng so tháng trước' : `So tháng báo cáo ${previousMonthLabel}`"><v-icon :icon="changeIcon(displayedChange(item.value, unit.code))" size="13" />{{ loadingPrevious ? '…' : changeText(displayedChange(item.value, unit.code)) }} <span>{{ group === 'psc' && period === 'cumulative' ? 'thực tăng lũy kế' : `so ${previousMonthLabel}` }}</span></small><small>{{ group === 'psc' ? 'Ngưng PSC' : 'Thanh toán' }} {{ matrixValue(item.value, unit.code, group === 'psc' ? 'TYLE_NGUNG_PSC_LK' : 'TYLE_THANHTOAN', 'percent') }} · Điểm {{ matrixValue(item.value, unit.code, 'DIEM', 'point') }}</small></td>
       </tr></tbody>
+    </v-table>
+    <v-table v-else-if="nonManualDebt" class="operating-table detail-table panel" density="compact">
+      <colgroup><col style="width:50px" /><col style="width:110px" /><col style="width:280px" /><col v-for="field in tableFields" :key="field.key" style="width:150px" /><col v-if="hasMonthlyComparison" style="width:150px" /><col v-if="scope === 'unit'" style="width:132px" /></colgroup>
+      <thead><tr><th rowspan="2">STT</th><th rowspan="2">Mã KPI</th><th rowspan="2">Tên KPI</th><th rowspan="2">Phát sinh trả sau</th><th :colspan="hasMonthlyComparison ? 2 : 1">Đã thu {{ cumulativeDebt ? 'lũy kế' : 'trong tháng' }}</th><th :colspan="scope === 'province' ? 2 : 4">Đánh giá</th></tr><tr><th>Trả sau</th><th v-if="hasMonthlyComparison">± so {{ previousMonthLabel }}</th><th>Tỷ lệ thanh toán</th><th>Tỷ lệ hoàn thành</th><th v-if="scope === 'unit'">Điểm</th><th v-if="scope === 'unit'">{{ cumulativeDebt ? 'Hạng theo tỷ lệ' : 'Hạng' }}</th></tr></thead>
+      <tbody><tr v-for="(row, index) in tableRows" :key="`${row.kpi}|${row.unitCode}`"><td>{{ index + 1 }}</td><td>{{ row.kpi }}</td><td>{{ row.chartName }}</td><template v-for="field in tableFields" :key="field.key"><td>{{ format(row.metrics[field.key], field.unit) }}</td><td v-if="hasMonthlyComparison && field.key === paidKey" :style="{ color: changeColor(monthlyChange(row.kpi, row.unitCode)) }"><span class="monthly-change"><v-icon :icon="changeIcon(monthlyChange(row.kpi, row.unitCode))" size="15" />{{ loadingPrevious ? '…' : changeText(monthlyChange(row.kpi, row.unitCode)) }}</span></td></template><td v-if="scope === 'unit'">{{ row.rank != null && row.rank > 0 ? row.rank : '—' }}</td></tr></tbody>
     </v-table>
     <v-table v-else class="operating-table detail-table panel" density="compact">
       <colgroup><col style="width:50px" /><col style="width:110px" /><col style="width:280px" /><col v-for="field in tableFields" :key="field.key" style="width:132px" /><col v-if="hasMonthlyComparison" style="width:132px" /><col v-if="scope === 'unit'" style="width:132px" /></colgroup>
@@ -283,13 +276,12 @@ function selectTable(row: KpiV2OperatingRow) {
       </tr></tbody>
     </v-table>
     <v-alert v-if="(scope === 'province' || unitCode) && !tableRows.length" class="mt-3" type="info" variant="tonal" density="compact">Chưa có số liệu cho phạm vi đang chọn.</v-alert>
+    </template>
   </div>
 </template>
 
 <style scoped>
 .debt-combo-legend{font-size:11px!important;gap:14px!important}.debt-line-key{width:20px!important;height:0!important;border-top:2px solid;border-radius:0!important}.debt-line-key.is-dashed{border-top-style:dashed}
-.debt-rate-groups{display:flex;flex-direction:column;justify-content:center;gap:24px;min-height:365px;padding:22px 26px}.debt-rate-group{padding:0 0 6px}.debt-rate-group+.debt-rate-group{border-top:1px solid rgba(var(--v-border-color),.12);padding-top:22px}.debt-rate-heading{display:flex;align-items:baseline;justify-content:space-between;gap:14px}.debt-rate-heading>strong{font-size:15px;font-weight:750}.debt-rate-heading>b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.debt-rate-amounts{display:flex;align-items:baseline;gap:10px 22px;flex-wrap:wrap;margin-top:8px;font-size:12px}.debt-rate-amounts span{color:rgba(var(--v-theme-on-surface),.75)}.debt-rate-amounts strong{margin-left:5px;color:rgb(var(--v-theme-on-surface));font-weight:700;font-variant-numeric:tabular-nums}.debt-rate-amounts small{font-size:10px;opacity:.6}.debt-rate-empty{padding:20px 0!important;text-align:left!important}
-.recovery-visual{position:relative}.recovery-center{position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}.recovery-center span{display:block;font-size:11px;opacity:.7;white-space:nowrap}.recovery-center strong{display:block;font-size:26px;font-weight:800;color:rgb(var(--v-theme-primary));margin-top:6px}.debt-summary{margin:0 16px 16px;border-top:1px solid rgba(var(--v-border-color),.12)}.debt-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12px;padding:10px 0;border-bottom:1px solid rgba(var(--v-border-color),.1)}.debt-summary span{opacity:.75}.debt-summary strong{font-variant-numeric:tabular-nums}.debt-summary small{font-weight:500;opacity:.7}
 .monthly-change{display:inline-flex!important;align-items:center;justify-content:flex-end;gap:3px;font-weight:700;opacity:1!important}.monthly-change span{font-weight:400;opacity:.7}
 .operating-province-charts{display:grid;grid-template-columns:minmax(380px,1fr) minmax(0,2fr);gap:16px;align-items:stretch;margin-bottom:22px}.province-period{justify-content:flex-end}.unit-period{margin-bottom:0!important}.operating-controls{margin-top:2px}.operating-controls :deep(.v-input){max-width:580px!important}@media(max-width:1000px){.operating-province-charts{grid-template-columns:1fr}}
 .psc-heading{position:relative;padding:26px 100px 4px;text-align:center}.psc-heading h3{padding:0!important;text-align:center!important}.psc-heading p{padding:7px 0 0!important;text-align:center!important}.psc-score{display:flex;justify-content:center;gap:14px;white-space:nowrap;color:rgba(var(--v-theme-on-surface),.65);font-size:12px;margin-top:8px}.psc-score strong{color:rgb(var(--v-theme-primary));font-size:14px;margin-left:4px}.psc-legend{font-size:11px;margin:12px 12px 0;gap:14px}.psc-line-key{width:20px!important;height:0!important;border-top:2px dashed #4338CA;border-radius:0!important}@media(max-width:700px){.psc-heading{padding:18px 16px 4px}}
