@@ -1,0 +1,13 @@
+$kind: http-request
+name: Import source options
+order: 1000
+method: GET
+url: '{{baseUrl}}/hr/import/options'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Four allowlisted sources', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().data).to.have.length(4);
+      });

@@ -1,0 +1,23 @@
+$kind: http-request
+name: Commit reviewed rows (explicit opt-in required)
+order: 4000
+method: POST
+url: '{{baseUrl}}/hr/import/commit'
+body:
+  type: json
+  content: |-
+    {"previewId":"{{previewId}}","mode":"{{mode}}"}
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (pm.variables.get('allowImportWrites') !== 'true' || !pm.variables.get('previewId')) pm.execution.skipRequest();
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Every source row has a result', () => {
+        pm.response.to.have.status(201);
+        const data = pm.response.json().data;
+        pm.expect(data.inserted + data.updated + data.skipped + data.failed).to.equal(data.total);
+        pm.expect(data.rows).to.have.length(data.total);
+      });

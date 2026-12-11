@@ -1,0 +1,15 @@
+$kind: collection
+name: HR Excel Import
+description: Preview is read-only. Commit is skipped unless allowImportWrites is explicitly true. Use a new file, not the populated structural examples.
+variables:
+  baseUrl: 'http://localhost:3000'
+  token: ''
+  kind: 'official'
+  sourceFile: ''
+  previewId: ''
+  mode: 'skip'
+  allowImportWrites: 'false'
+auth:
+  type: bearer
+  credentials:
+    token: '{{token}}'

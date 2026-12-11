@@ -15,6 +15,7 @@ import { BroadbandModule } from './modules/broadband/broadband.module.js';
 import { CnttModule } from './modules/cntt/cntt.module.js';
 import { KpiModule } from './modules/kpi/kpi.module.js';
 import { BscModule } from './modules/bsc/bsc.module.js';
+import { HrModule } from './modules/hr/hr.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { BscModule } from './modules/bsc/bsc.module.js';
     CnttModule,
     KpiModule,
     BscModule,
+    HrModule,
   ],
   controllers: [AppController],
   providers: [

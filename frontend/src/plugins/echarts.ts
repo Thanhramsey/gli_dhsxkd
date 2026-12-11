@@ -6,6 +6,7 @@ import {
   GeoComponent,
   LegendComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TooltipComponent,
   TitleComponent,
 } from 'echarts/components'
@@ -24,6 +25,7 @@ use([
   GridComponent,
   LegendComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TooltipComponent,
   TitleComponent,
   DataZoomComponent,

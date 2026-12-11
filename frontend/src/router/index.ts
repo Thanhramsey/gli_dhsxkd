@@ -66,6 +66,21 @@ export const router = createRouter({
       component: () => import('../views/BscView.vue'),
     },
     {
+      path: '/daotao-tuyendung/dao-tao',
+      name: 'hr-training',
+      component: () => import('../views/HrTrainingView.vue'),
+    },
+    {
+      path: '/daotao-tuyendung/tuyen-dung',
+      name: 'hr-recruitment',
+      component: () => import('../views/HrRecruitmentView.vue'),
+    },
+    {
+      path: '/daotao-tuyendung/upload',
+      name: 'hr-import',
+      component: () => import('../views/HrImportView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'module-placeholder',
       component: () => import('../views/ModulePlaceholderView.vue'),

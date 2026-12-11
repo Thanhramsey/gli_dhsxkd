@@ -1,0 +1,26 @@
+Tôi đã tạo 2 menu mới  
+ - đào tạo với url /daotao-tuyendung/dao-tao 
+   + GLI_DB_DAOTAO_NV_HRM_NEW => bảng này thông tin làm bài thi 
+   => Oử VNPT thường có các cuộc thi và đào tạo.
+ - Tuyển dụng với url /daotao-tuyendung/tuyen-dung
+  + GLI_DB_KQ_THUVIEC_NV_NEW => bảng chứa thông tin nhân viên thử việc
+  + GLI_DB_TUYENDUNG_CTV_NEW=> bảng chứa thông tin cộng tác viên tuyển dụng
+  + GLI_DB_TUYENDUNG_NV_NEW=> bảng chứa thông tin nhân viên chính thức tuyển dụng
+
+Ở VNPT thì có 2 dạng nhân viên là cộng tác viên và nhân viên chính thức . 
+
+
+
+A làm dữ liệu cũng đã có làm 1 vài bảng view tính , m có thể tham khảo thêm 
+
+ view_gli_daotao_hrm_ct
+ view_gli_daotao_hrm_th
+ view_gli_tuyendung_chinhthuc_nv_ct
+ view_gli_tuyendung_chinhthuc_nv_th
+ view_gli_tuyendung_ctv_ct
+ view_gli_tuyendung_ctv_th
+ view_gli_tuyendung_nv_ketqua_hocviec_ct
+ view_gli_tuyendung_nv_ketqua_hocviec_th
+
+ => Triển khai chức năng cho 2 menu trên để thể hiện dữ liệu lên.
+ Nhớ tuân thủ theo thiết kế đã lưu , để đồng nhất thiết kế giữa các màn hình

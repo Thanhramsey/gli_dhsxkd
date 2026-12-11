@@ -1,0 +1,14 @@
+$kind: http-request
+name: Blank Excel template
+order: 2000
+method: GET
+url: '{{baseUrl}}/hr/import/template/{{kind}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('XLSX attachment', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml.sheet');
+        pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');
+      });

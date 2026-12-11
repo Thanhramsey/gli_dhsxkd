@@ -26,6 +26,8 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 | `12-password-auth.md` | Đăng nhập mật khẩu, bearer token, ghi nhớ phiên và cấp mật khẩu đầu tiên |
 | `13-bsc.md` | Nguồn dữ liệu, tổng điểm/xếp hạng chung, giao diện và bản đồ BSC tập thể |
 | `14-data-security-review.md` | Rà soát SQL injection, kiểm tra bind/proc và các điểm cần xử lý về quyền API/DB |
+| `15-hr.md` | Đào tạo, tuyển dụng và kết quả học việc: nguồn view, bộ lọc, quyền menu và cách tính tổng hợp |
+| `16-hr-import.md` | Nhập Excel đào tạo/tuyển dụng: file mẫu, xem trước, khóa trùng, quyền ghi và transaction |
 
 ## Nguyên tắc AI cần tuân thủ khi code dự án này
 

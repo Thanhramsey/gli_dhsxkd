@@ -1,0 +1,26 @@
+$kind: http-request
+name: Validate and preview Excel without writes
+order: 3000
+method: POST
+url: '{{baseUrl}}/hr/import/preview/{{kind}}'
+body:
+  type: formdata
+  content:
+    - key: file
+      type: file
+      src: '{{sourceFile}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.variables.get('sourceFile')) pm.execution.skipRequest();
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Read-only preview and accounting', () => {
+        pm.response.to.have.status(201);
+        const data = pm.response.json().data;
+        pm.expect(data.valid + data.invalid).to.equal(data.total);
+        pm.expect(data.rows).to.have.length(data.total);
+        pm.collectionVariables.set('previewId', data.previewId);
+      });
