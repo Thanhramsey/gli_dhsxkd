@@ -1,0 +1,28 @@
+# Điều hành kinh doanh — Dịch vụ hữu tuyến
+
+- Menu `/dhsxkd/huu-tuyen`, quyền theo MENU_ID của URL này trong GLI_MENU, JWT bắt buộc.
+- POST `/dhsxkd/huu-tuyen/report`, body `{ "fromDate": "2026-11-01", "toDate": "2026-11-30" }`.
+- Ngày ISO hợp lệ, từ ngày <= đến ngày, cùng tháng/năm; sai trả 400 trước khi gọi Oracle. Không nhận tên bảng/proc từ client.
+- Proc xác minh qua ALL_ARGUMENTS/ALL_SOURCE: `NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN.BAO_CAO_PTM(P_TUNGAY IN VARCHAR2, P_DENNGAY IN VARCHAR2, P_RESULT OUT SYS_REFCURSOR)`. Hai input bind dạng DD/MM/YYYY, gồm cả ngày kết thúc.
+- Response bọc theo API hệ thống: `data: { fromDate, toDate, rows }`. Mỗi row: `id, territoryCode, territoryName, unitCode, unitName, employeeCode, employeeName, completedDate, service, charge, quantityPlan, revenuePlan`.
+- Mỗi dòng cursor là một thuê bao, đếm số dòng; nguồn chưa trả mã thuê bao nên không tự loại trùng. id là chỉ số dòng trong lần trả dữ liệu, không phải mã thuê bao.
+- Đã xác nhận với người dùng: CUOC_TB_CHOT và KE_HOACH_DT cùng đơn vị **đồng**, đánh giá theo MA_DV (đơn vị phát triển). MA_DV_TTVT là địa bàn thuê bao, không dùng thay MA_DV.
+- Kế hoạch tháng lặp trên các dòng: lấy một giá trị duy nhất cho từng MA_DV + LOAI_TB; không cộng lặp. Nếu cùng khóa có kế hoạch mâu thuẫn thì không tự chọn MAX, hiển thị chưa xác định. Null giữ null, 0 giữ 0. Tổng kế hoạch chỉ có khi đầy đủ các nhóm thành phần. Proc chỉ trả nhóm có phát sinh; không suy diễn đơn vị không có phát sinh là 0.
+- Khi lọc địa bàn thuê bao/nhân viên: chỉ hiển thị thực hiện, không so với kế hoạch toàn đơn vị. Không tự phân bổ kế hoạch tháng theo ngày/nhân viên/địa bàn.
+- Bản đồ tái sử dụng ranh giới TTVT và TerritoryMapChart, theo MA_DV_TTVT; chỉ thể hiện sản lượng/cước thực hiện. Không ghép doanh thu/kế hoạch đơn vị phát triển vào địa bàn thuê bao.
+- Mặc định từ đầu tháng hiện tại đến hôm nay. Ngày mới tự tải khi hợp lệ, chống response cũ ghi đè; đổi bộ lọc local cập nhật toàn màn hình.
+- Hai ô ngày dùng `ReportDatePicker` (v-menu + v-date-picker), cùng kiểu hiển thị/icon với lịch các màn hình khác; hiển thị DD/MM/YYYY, giữ model/API YYYY-MM-DD theo ngày địa phương, không dùng lịch native của trình duyệt.
+- Một màn hình với select **Xem theo**, mặc định **Đơn vị phát triển** (gom MA_DV, kế hoạch tháng và nhân viên phát triển); lựa chọn **Địa bàn thuê bao** gom MA_DV_TTVT, xem bản đồ và bảng địa bàn. Thẻ tổng quan, cơ cấu dịch vụ và diễn biến ngày dùng chung dữ liệu theo bộ lọc; biểu đồ so sánh/bảng đổi cách nhóm theo lựa chọn. Không gọi lại proc khi đổi góc nhìn. Bộ lọc địa bàn và đơn vị/nhân viên giữ riêng, chỉ áp dụng ở góc nhìn tương ứng; không để bộ lọc ẩn làm mất số liệu. Thẻ tổng quan luôn gồm sản lượng, cước, số đơn vị phát triển và số địa bàn thuê bao.
+- Không suy diễn điểm KPI khi proc không trả điểm. Dịch vụ mới tự xuất hiện; màu dùng kpi-service-color. Bo góc 5px, shadow/viền, bảng/trục/nhãn theo quy tắc hiện có.
+- Bộ lọc cùng một hàng trên desktop, nút thao tác dùng icon có tooltip/aria-label; màn hình nhỏ tự xuống hàng. Bảng nằm trong khung padding, vùng cuộn ngang có scrollbar; toolbar tự tính số cột/cột cuối từ danh sách header. Ẩn mã đơn vị/mã địa bàn trong các bảng. Chi tiết thuê bao có 7 cột, kết thúc ở Dịch vụ, không hiển thị cước; mã nguồn và cước vẫn được giữ để tổng hợp/lọc, bảng tổng hợp và nhân viên vẫn hiển thị cước.
+- Biểu đồ dùng cột xanh, đường cam nét liền 3px có marker viền tương phản. Đường kế hoạch nối các điểm có kế hoạch để không đứt đoạn, dữ liệu thiếu vẫn null/“—”, không gán 0/nội suy. Chú thích đặt trong vùng nhìn thấy khi biểu đồ rộng.
+- Bản đồ dùng tối đa 5 dải màu phân vị theo số thực hiện đang xem: từ thấp đến cao là đỏ → vàng → xanh lá → xanh ngọc → xanh dương. Nhóm cao nhất xanh dương, nhóm thấp nhất đỏ; legend ghi ngưỡng số cụ thể và danh sách dùng cùng màu với bản đồ. Đây là phân nhóm quy mô, không phải màu đánh giá đạt/chưa đạt kế hoạch. Giá trị bằng nhau cùng màu, thiếu dữ liệu xám.
+- Giới hạn nguồn: kế hoạch của đơn vị/dịch vụ không có thuê bao trong khoảng ngày chưa được cursor trả về; phần tổng quan chỉ phản ánh dữ liệu proc trả về.
+- Nút icon Excel xanh lá tải một sheet chi tiết với đúng 7 cột đang hiển thị (không mã đơn vị/địa bàn/cước). Lấy toàn bộ dòng theo khoảng ngày/góc nhìn/bộ lọc đang chọn, không giới hạn trang; khi đang xem Chi tiết thuê bao thì áp dụng cả tìm kiếm của bảng chi tiết. Chụp snapshot trước khi tải thư viện để đổi bộ lọc trong lúc xuất không làm lệch file. Giữ mã nhân viên dạng text, ngày dạng Excel date, không chuyển text nguồn thành công thức. Dùng ExcelJS có sẵn, lazy import, không thêm endpoint/dependency.
+
+## Kiểm chứng
+
+- Oracle thực tế 01–02/11/2026: 486 dòng, 25 đơn vị phát triển, 12 địa bàn thuê bao; không thiếu cước/không mâu thuẫn kế hoạch trong mẫu. Đã gọi qua service mapper rồi đối chiếu tổng đếm, ngày đầu/cuối; không lưu dữ liệu nhân viên ra file.
+- Kiểm tra HTTP cục bộ: JWT/quyền URL, ngày không có thực/khác tháng/đảo ngày, bind proc và cursor rỗng/thiếu. HTTP test dùng Oracle giả lập; kiểm tra Oracle thật thực hiện riêng như trên.
+- Frontend: tính kế hoạch không lặp, null/0, lọc không gán nhầm kế hoạch, response cũ không ghi đè, render SVG ECharts cho hai metric/theme; kiểm tra dải màu phân vị và nối đường không thay giá trị null. Đã kiểm tra trên Chrome với dữ liệu 11/2026: bộ lọc một hàng, màu hai biểu đồ, cuộn ngang bảng chi tiết đến cột dịch vụ/cước. Dải màu bản đồ được kiểm tra bằng test; chưa kiểm tra trực quan bản đồ sau đổi màu.
+- Request chạy lại: `postman/collections/huu-tuyen`, token mặc định trống; lint không lỗi. Không thay đổi dependency và không chạy build tự động.

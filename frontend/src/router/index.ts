@@ -61,6 +61,11 @@ export const router = createRouter({
       component: () => import('../views/CnttView.vue'),
     },
     {
+      path: '/dhsxkd/huu-tuyen',
+      name: 'huu-tuyen',
+      component: () => import('../views/HuuTuyenView.vue'),
+    },
+    {
       path: '/bsc',
       name: 'bsc',
       component: () => import('../views/BscView.vue'),

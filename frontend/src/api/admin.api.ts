@@ -21,8 +21,9 @@ export const adminApi = {
   async createUser(input: UserInput & { password: string }): Promise<void> {
     await http.post('/admin/users', input)
   },
-  async updateUser(id: string, input: Partial<UserInput>): Promise<void> {
-    await http.patch(`/admin/users/${id}`, input)
+  async updateUser(id: string, input: Partial<Omit<UserInput, 'account'>>): Promise<void> {
+    const { employeeId, status, groupIds } = input
+    await http.patch(`/admin/users/${id}`, { employeeId, status, groupIds })
   },
   async deleteUser(id: string): Promise<void> {
     await http.delete(`/admin/users/${id}`)

@@ -16,6 +16,7 @@ import { CnttModule } from './modules/cntt/cntt.module.js';
 import { KpiModule } from './modules/kpi/kpi.module.js';
 import { BscModule } from './modules/bsc/bsc.module.js';
 import { HrModule } from './modules/hr/hr.module.js';
+import { HuuTuyenModule } from './modules/huu-tuyen/huu-tuyen.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { HrModule } from './modules/hr/hr.module.js';
     KpiModule,
     BscModule,
     HrModule,
+    HuuTuyenModule,
   ],
   controllers: [AppController],
   providers: [

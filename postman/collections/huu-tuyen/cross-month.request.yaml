@@ -1,0 +1,14 @@
+$kind: http-request
+name: Reject cross-month dates
+order: 2000
+method: POST
+url: '{{baseUrl}}/dhsxkd/huu-tuyen/report'
+body:
+  type: json
+  content: |-
+    {"fromDate":"2026-10-01","toDate":"2026-11-01"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Cross-month report rejected', () => pm.response.to.have.status(400));

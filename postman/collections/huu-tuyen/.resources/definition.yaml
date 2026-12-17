@@ -1,0 +1,12 @@
+$kind: collection
+name: Huu tuyen PTM
+description: Read-only reports within one calendar month. Values are VND; plans belong to developing units, not hosting territories.
+variables:
+  baseUrl: 'http://localhost:3000'
+  token: ''
+  fromDate: '2026-11-01'
+  toDate: '2026-11-02'
+auth:
+  type: bearer
+  credentials:
+    token: '{{token}}'

@@ -1,0 +1,23 @@
+$kind: http-request
+name: Read PTM report within one month
+order: 1000
+method: POST
+url: '{{baseUrl}}/dhsxkd/huu-tuyen/report'
+body:
+  type: json
+  content: |-
+    {"fromDate":"{{fromDate}}","toDate":"{{toDate}}"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Report exposes distinct territory and developing-unit fields', () => {
+        pm.response.to.have.status(200);
+        const data = pm.response.json().data;
+        pm.expect(data.fromDate).to.equal(pm.variables.get('fromDate'));
+        pm.expect(data.toDate).to.equal(pm.variables.get('toDate'));
+        pm.expect(data.rows).to.be.an('array');
+        data.rows.forEach(row => {
+          pm.expect(row).to.include.all.keys('id', 'territoryCode', 'unitCode', 'employeeCode', 'completedDate', 'service', 'charge', 'quantityPlan', 'revenuePlan');
+        });
+      });
