@@ -61,6 +61,16 @@ export const router = createRouter({
       component: () => import('../views/CnttView.vue'),
     },
     {
+      path: '/dhsxkd/tancong-phongthu',
+      name: 'attack-defense',
+      component: () => import('../views/AttackDefenseView.vue'),
+    },
+    {
+      path: '/dhsxkd/cntt',
+      name: 'business-cntt',
+      component: () => import('../views/BusinessCnttView.vue'),
+    },
+    {
       path: '/dhsxkd/huu-tuyen',
       name: 'huu-tuyen',
       component: () => import('../views/HuuTuyenView.vue'),

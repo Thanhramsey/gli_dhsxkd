@@ -29,6 +29,8 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 | `15-hr.md` | Đào tạo, tuyển dụng và kết quả học việc: nguồn view, bộ lọc, quyền menu và cách tính tổng hợp |
 | `16-hr-import.md` | Nhập Excel đào tạo/tuyển dụng: file mẫu, xem trước, khóa trùng, quyền ghi và transaction |
 | `17-huu-tuyen.md` | Điều hành hữu tuyến: proc, khoảng ngày, kế hoạch đơn vị phát triển và bản đồ địa bàn thuê bao |
+| `18-business-cntt.md` | Điều hành dịch vụ CNTT: proc, nhóm doanh thu, đơn vị/tổ đội/nhân viên, bản đồ và Excel |
+| `19-attack-defense.md` | Tấn công–phòng thủ thuê bao: hai kỳ, bình quân có trọng số, ma trận, bản đồ và khu vực phụ trách |
 
 ## Nguyên tắc AI cần tuân thủ khi code dự án này
 

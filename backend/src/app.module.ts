@@ -17,6 +17,8 @@ import { KpiModule } from './modules/kpi/kpi.module.js';
 import { BscModule } from './modules/bsc/bsc.module.js';
 import { HrModule } from './modules/hr/hr.module.js';
 import { HuuTuyenModule } from './modules/huu-tuyen/huu-tuyen.module.js';
+import { BusinessCnttModule } from './modules/business-cntt/business-cntt.module.js';
+import { AttackDefenseModule } from './modules/attack-defense/attack-defense.module.js';
 
 @Module({
   imports: [
@@ -36,6 +38,8 @@ import { HuuTuyenModule } from './modules/huu-tuyen/huu-tuyen.module.js';
     BscModule,
     HrModule,
     HuuTuyenModule,
+    BusinessCnttModule,
+    AttackDefenseModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,0 +1,610 @@
+CREATE OR REPLACE PACKAGE BODY NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN
+AS
+
+-------------------------------------------------------------------------------------
+-- phòng thu tan cong
+PROCEDURE MA_TRAN_PHONG_THU_TAN_CONG(P_TUNGAY  IN DATE,P_DENNGAY IN DATE,P_RESULT  OUT SYS_REFCURSOR)
+AS
+    V_DEN_NGAY_EXCLUSIVE DATE;
+BEGIN
+    /* =====================================================
+       1. KIỂM TRA THAM SỐ
+       ===================================================== */
+    IF P_TUNGAY IS NULL OR P_DENNGAY IS NULL THEN
+        RAISE_APPLICATION_ERROR(
+            -20001,
+            'P_TUNGAY va P_DENNGAY khong duoc de trong'
+        );
+    END IF;
+
+    IF TRUNC(P_TUNGAY) > TRUNC(P_DENNGAY) THEN
+        RAISE_APPLICATION_ERROR(
+            -20002,
+            'P_TUNGAY phai nho hon hoac bang P_DENNGAY'
+        );
+    END IF;
+
+    V_DEN_NGAY_EXCLUSIVE := TRUNC(P_DENNGAY) + 1;
+
+    /* =====================================================
+       2. MỞ CURSOR TRẢ KẾT QUẢ
+       ===================================================== */
+    OPEN P_RESULT FOR
+
+    WITH
+    /* =====================================================
+       1. KỲ BÁO CÁO
+       Kỳ hiện tại: P_TUNGAY đến P_DENNGAY.
+       Kỳ trước: lùi đúng 1 tháng.
+       DEN_NGAY là ngày kết thúc loại trừ.
+       ===================================================== */
+    KY_BAO_CAO AS
+    (
+        SELECT
+            'HIEN_TAI' AS MA_KY,
+            TRUNC(P_TUNGAY) AS TU_NGAY,
+            TRUNC(P_DENNGAY) + 1 AS DEN_NGAY,
+            TO_NUMBER(
+                TO_CHAR(
+                    ADD_MONTHS(TRUNC(P_TUNGAY, 'MM'), -1),
+                    'YYYYMMDD'
+                )
+            ) AS KY_CUOC
+        FROM DUAL
+
+        UNION ALL
+
+        SELECT
+            'KY_TRUOC' AS MA_KY,
+            ADD_MONTHS(TRUNC(P_TUNGAY), -1) AS TU_NGAY,
+            ADD_MONTHS(TRUNC(P_DENNGAY), -1) + 1 AS DEN_NGAY,
+            TO_NUMBER(
+                TO_CHAR(
+                    ADD_MONTHS(
+                        TRUNC(ADD_MONTHS(P_TUNGAY, -1), 'MM'),
+                        -1
+                    ),
+                    'YYYYMMDD'
+                )
+            ) AS KY_CUOC
+        FROM DUAL
+    ),
+
+    /* =====================================================
+       2. DANH SÁCH THUÊ BAO HIỆN HỮU ĐẦU KỲ
+       ===================================================== */
+    DS_HIEN_HUU AS
+    (
+        SELECT DISTINCT
+            K.MA_KY, A.PHANVUNG_ID, A.THUEBAO_ID, A.DICHVUVT_ID, A.LOAITB_ID
+        FROM KY_BAO_CAO K
+        JOIN V_CT_NO_BCSS A            ON A.KY_CUOC = K.KY_CUOC
+        WHERE
+               A.DICHVUVT_ID IN (1, 10, 11, 7, 8, 9) OR A.LOAITB_ID IN (58, 61, 171, 210, 222, 224)
+    ),
+
+    /* =====================================================
+       3. DANH SÁCH THUÊ BAO CẦN ÁNH XẠ KHU VỰC
+       ===================================================== */
+    DS_THUEBAO_CAN_MAP AS
+    (
+        SELECT DISTINCT
+            PHANVUNG_ID, THUEBAO_ID
+        FROM DS_HIEN_HUU
+    ),
+
+    /* =====================================================
+       4. ÁNH XẠ THUÊ BAO VỀ ĐƠN VỊ VÀ KHU VỰC
+       Mỗi thuê bao chỉ lấy một dòng.
+       ===================================================== */
+    MAP_KV AS
+    (
+        SELECT
+            PHANVUNG_ID, THUEBAO_ID, MA_DV, TEN_DV, KHUVUC_ID
+        FROM
+        (
+            SELECT
+                A.PHANVUNG_ID, A.THUEBAO_ID, A.MA_DV, A.TEN_DV, A.KHUVUC_ID,
+                ROW_NUMBER() OVER
+                (
+                    PARTITION BY A.PHANVUNG_ID, A.THUEBAO_ID ORDER BY A.KHUVUC_ID DESC NULLS LAST
+                ) AS RN
+            FROM GLI_THUEBAO_NVKT A
+            JOIN DS_THUEBAO_CAN_MAP B                ON B.PHANVUNG_ID = A.PHANVUNG_ID
+               AND B.THUEBAO_ID = A.THUEBAO_ID
+        )
+        WHERE RN = 1
+    ),
+
+    /* =====================================================
+       5. CHI TIẾT THUÊ BAO HIỆN HỮU
+       ===================================================== */
+    HIEN_HUU_CT AS
+    (
+        SELECT
+            H.MA_KY, H.PHANVUNG_ID, M.MA_DV, M.TEN_DV, M.KHUVUC_ID, H.THUEBAO_ID, H.DICHVUVT_ID, H.LOAITB_ID
+        FROM DS_HIEN_HUU H
+        JOIN MAP_KV M     ON M.PHANVUNG_ID = H.PHANVUNG_ID
+           AND M.THUEBAO_ID = H.THUEBAO_ID
+        WHERE M.KHUVUC_ID IS NOT NULL
+    ),
+
+    /* =====================================================
+       6. TỔNG HỢP HIỆN HỮU THEO KHU VỰC
+       ===================================================== */
+    HIEN_HUU AS
+    (
+        SELECT
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID,
+            COUNT(DISTINCT THUEBAO_ID) AS TONG_HIEN_HUU,
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (1, 10, 11)
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_CO_DINH,
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 58
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_FIBER,
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (61, 171)
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_MYTV,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (7, 8, 9)
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_TSL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 210
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_MESH,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (222, 224)
+                THEN THUEBAO_ID
+            END) AS HIEN_HUU_CAM
+
+        FROM HIEN_HUU_CT
+        GROUP BY MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID
+    ),
+
+    /* =====================================================
+       7. CHI TIẾT PHÁT TRIỂN THUÊ BAO MỚI
+       Loại PTM và thanh lý cùng ngày.
+       ===================================================== */
+    PTM_CT AS
+    (
+        SELECT
+            K.MA_KY, A.PHANVUNG_ID, A.MA_DV_TTVT AS MA_DV, A.TEN_DV_TTVT AS TEN_DV, A.KHUVUC_ID, A.THUEBAO_ID, A.DICHVUVT_ID, A.LOAITB_ID
+        FROM KY_BAO_CAO K
+        JOIN GLI_TB_PTM A            ON A.NGAY_HT >= K.TU_NGAY
+           AND A.NGAY_HT < K.DEN_NGAY
+        WHERE
+            ( A.DICHVUVT_ID IN (1, 10, 11, 7, 8, 9) OR A.LOAITB_ID IN (58, 61, 171, 210, 222, 224) )
+            AND
+            ( A.NGAY_CAT IS NULL OR TRUNC(A.NGAY_CAT) <> TRUNC(A.NGAY_HT) )
+            AND A.KHUVUC_ID IS NOT NULL
+    ),
+
+    /* =====================================================
+       8. TỔNG HỢP PTM THEO KHU VỰC VÀ KỲ
+       ===================================================== */
+    PTM AS
+    (
+        SELECT
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID,
+
+            COUNT(DISTINCT THUEBAO_ID) AS TONG_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (1, 10, 11)
+                THEN THUEBAO_ID
+            END) AS CO_DINH_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 58
+                THEN THUEBAO_ID
+            END) AS FIBER_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (61, 171)
+                THEN THUEBAO_ID
+            END) AS MYTV_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (7, 8, 9)
+                THEN THUEBAO_ID
+            END) AS TSL_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 210
+                THEN THUEBAO_ID
+            END) AS MESH_PTM,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (222, 224)
+                THEN THUEBAO_ID
+            END) AS CAM_PTM
+
+        FROM PTM_CT
+        GROUP BY
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID
+    ),
+
+    /* =====================================================
+       9. CHI TIẾT THANH LÝ THEO KỲ
+       ===================================================== */
+    THANHLY_CT AS
+    (
+        SELECT
+            K.MA_KY, A.PHANVUNG_ID, A.MA_DV_TTVT AS MA_DV,  A.TEN_DV_TTVT AS TEN_DV, A.KHUVUC_ID, A.THUEBAO_ID, A.DICHVUVT_ID, A.LOAITB_ID
+        FROM KY_BAO_CAO K
+        JOIN GLI_TB_THANHLY A            ON A.NGAY_HT >= K.TU_NGAY
+           AND A.NGAY_HT < K.DEN_NGAY
+        WHERE
+            ( A.DICHVUVT_ID IN (1, 10, 11, 7, 8, 9) OR A.LOAITB_ID IN (58, 61, 171, 210, 222, 224) ) AND A.KHUVUC_ID IS NOT NULL
+    ),
+
+    /* =====================================================
+       10. TỔNG HỢP THANH LÝ TỔNG THEO KHU VỰC
+       ===================================================== */
+    THANHLY AS
+    (
+        SELECT
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID,
+
+            COUNT(DISTINCT THUEBAO_ID) AS TONG_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (1, 10, 11)
+                THEN THUEBAO_ID
+            END) AS CO_DINH_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 58
+                THEN THUEBAO_ID
+            END) AS FIBER_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (61, 171)
+                THEN THUEBAO_ID
+            END) AS MYTV_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (7, 8, 9)
+                THEN THUEBAO_ID
+            END) AS TSL_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 210
+                THEN THUEBAO_ID
+            END) AS MESH_TL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (222, 224)
+                THEN THUEBAO_ID
+            END) AS CAM_TL
+
+        FROM THANHLY_CT
+        GROUP BY
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID
+    ),
+
+    /* =====================================================
+       11. THANH LÝ THUÊ BAO THUỘC TẬP HIỆN HỮU ĐẦU KỲ
+       ===================================================== */
+    THANHLY_HIEN_HUU_CT AS
+    (
+        SELECT
+            H.MA_KY, H.PHANVUNG_ID, M.MA_DV, M.TEN_DV, M.KHUVUC_ID, H.THUEBAO_ID, H.DICHVUVT_ID, H.LOAITB_ID
+        FROM DS_HIEN_HUU H
+        JOIN THANHLY_CT T            ON T.MA_KY = H.MA_KY
+           AND T.PHANVUNG_ID = H.PHANVUNG_ID           AND T.THUEBAO_ID = H.THUEBAO_ID
+        JOIN MAP_KV M            ON M.PHANVUNG_ID = H.PHANVUNG_ID
+           AND M.THUEBAO_ID = H.THUEBAO_ID
+        WHERE M.KHUVUC_ID IS NOT NULL
+    ),
+
+    /* =====================================================
+       12. TỔNG HỢP THANH LÝ THUÊ BAO HIỆN HỮU
+       ===================================================== */
+    THANHLY_HIEN_HUU AS
+    (
+        SELECT
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID,
+
+            COUNT(DISTINCT THUEBAO_ID)
+                AS THANHLY_HIEN_HUU_TONG,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (1, 10, 11)
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_CO_DINH,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 58
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_FIBER,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (61, 171)
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_MYTV,
+
+            COUNT(DISTINCT CASE
+                WHEN DICHVUVT_ID IN (7, 8, 9)
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_TSL,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID = 210
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_MESH,
+
+            COUNT(DISTINCT CASE
+                WHEN LOAITB_ID IN (222, 224)
+                THEN THUEBAO_ID
+            END) AS THANHLY_HIEN_HUU_CAM
+
+        FROM THANHLY_HIEN_HUU_CT
+        GROUP BY
+            MA_KY, PHANVUNG_ID, MA_DV, KHUVUC_ID
+    ),
+
+    /* =====================================================
+       13. DANH SÁCH KHU VỰC CỦA CẢ HAI KỲ
+       ===================================================== */
+    DS_KV AS
+    (
+        SELECT DISTINCT
+            PHANVUNG_ID, MA_DV, KHUVUC_ID
+        FROM HIEN_HUU_CT
+        WHERE KHUVUC_ID IS NOT NULL
+    ),
+
+    /* =====================================================
+       14. LẤY TÊN ĐƠN VỊ THEO KHU VỰC
+       ===================================================== */
+    TEN_DV_KV AS
+    (
+        SELECT
+            PHANVUNG_ID, MA_DV, KHUVUC_ID,
+            MAX(TEN_DV) AS TEN_DV
+        FROM HIEN_HUU_CT
+        GROUP BY PHANVUNG_ID, MA_DV, KHUVUC_ID
+    ),
+
+    /* =====================================================
+       15. THÔNG TIN KHU VỰC
+       ===================================================== */
+    THONG_TIN_KV AS
+    (
+        SELECT
+            D.PHANVUNG_ID, D.MA_DV,  NVL(T.TEN_DV, '') AS TEN_DV, D.KHUVUC_ID, V.TEN_KV
+        FROM DS_KV D
+        LEFT JOIN TEN_DV_KV T            ON T.PHANVUNG_ID = D.PHANVUNG_ID
+           AND T.MA_DV = D.MA_DV           AND T.KHUVUC_ID = D.KHUVUC_ID
+        LEFT JOIN V_KHUVUC V            ON V.PHANVUNG_ID = D.PHANVUNG_ID
+           AND V.KHUVUC_ID = D.KHUVUC_ID
+    ),
+
+    /* =====================================================
+       16. DANH SÁCH KHU VỰC ĐỂ LẤY NHÂN VIÊN
+       ===================================================== */
+    DS_KV_NV AS
+    (
+        SELECT DISTINCT PHANVUNG_ID, KHUVUC_ID
+        FROM DS_KV
+    ),
+
+    /* =====================================================
+       17. NHÂN VIÊN KỸ THUẬT
+       ===================================================== */
+    NVKT AS
+    (
+        SELECT
+            X.PHANVUNG_ID, X.KHUVUC_ID,
+            LISTAGG(X.TEN_NV, ', ')  WITHIN GROUP (ORDER BY X.TEN_NV) AS TEN_NVKT
+        FROM
+        (
+            SELECT DISTINCT
+                A.PHANVUNG_ID, A.KHUVUC_ID, A.TEN_NV
+            FROM GLI_THUEBAO_NVKT A
+            JOIN DS_KV_NV B                ON B.PHANVUNG_ID = A.PHANVUNG_ID
+               AND B.KHUVUC_ID = A.KHUVUC_ID
+            WHERE A.TEN_NV IS NOT NULL
+        ) X
+        GROUP BY
+            X.PHANVUNG_ID, X.KHUVUC_ID
+    ),
+
+    /* =====================================================
+       18. NHÂN VIÊN KINH DOANH
+       ===================================================== */
+    NVKD AS
+    (
+        SELECT
+            X.PHANVUNG_ID, X.KHUVUC_ID,
+            LISTAGG(X.TEN_NV, ', ')  WITHIN GROUP (ORDER BY X.TEN_NV) AS TEN_NVKD
+        FROM
+        (
+            SELECT DISTINCT
+                A.PHANVUNG_ID,  A.KHUVUC_ID,  A.TEN_NV
+            FROM GLI_THUEBAO_NVKD A
+            JOIN DS_KV_NV B                ON B.PHANVUNG_ID = A.PHANVUNG_ID
+               AND B.KHUVUC_ID = A.KHUVUC_ID
+            WHERE A.TEN_NV IS NOT NULL
+        ) X
+        GROUP BY
+            X.PHANVUNG_ID, X.KHUVUC_ID
+    ),
+
+    /* =====================================================
+       19. NHÂN VIÊN AM
+       ===================================================== */
+    NVAM AS
+    (
+        SELECT
+            X.PHANVUNG_ID, X.KHUVUC_ID,
+            LISTAGG(X.TEN_NV, ', ') WITHIN GROUP (ORDER BY X.TEN_NV) AS TEN_NVAM
+        FROM
+        (
+            SELECT DISTINCT
+                A.PHANVUNG_ID, A.KHUVUC_ID, A.TEN_NV
+            FROM GLI_THUEBAO_NVAM A
+            JOIN DS_KV_NV B                ON B.PHANVUNG_ID = A.PHANVUNG_ID
+               AND B.KHUVUC_ID = A.KHUVUC_ID
+            WHERE A.TEN_NV IS NOT NULL
+        ) X
+        GROUP BY
+            X.PHANVUNG_ID, X.KHUVUC_ID
+    )
+
+    /* =====================================================
+       20. KẾT QUẢ CUỐI CÙNG
+       Mỗi dòng tương ứng một khu vực.
+       ===================================================== */
+    SELECT
+        D.PHANVUNG_ID, D.MA_DV, D.TEN_DV, D.KHUVUC_ID, D.TEN_KV,
+
+        /* A. HIỆN HỮU KỲ HIỆN TẠI */
+        NVL(H.TONG_HIEN_HUU, 0) AS TONG_HIEN_HUU,
+        NVL(H.HIEN_HUU_CO_DINH, 0) AS HIEN_HUU_CO_DINH,
+        NVL(H.HIEN_HUU_FIBER, 0) AS HIEN_HUU_FIBER,
+        NVL(H.HIEN_HUU_MYTV, 0) AS HIEN_HUU_MYTV,
+        NVL(H.HIEN_HUU_TSL, 0) AS HIEN_HUU_TSL,
+        NVL(H.HIEN_HUU_MESH, 0) AS HIEN_HUU_MESH,
+        NVL(H.HIEN_HUU_CAM, 0) AS HIEN_HUU_CAM,
+
+        /* B. HIỆN HỮU KỲ TRƯỚC */
+        NVL(HT.TONG_HIEN_HUU, 0) AS TONG_HIEN_HUU_TRUOC,
+        NVL(HT.HIEN_HUU_CO_DINH, 0) AS HIEN_HUU_CO_DINH_TRUOC,
+        NVL(HT.HIEN_HUU_FIBER, 0) AS HIEN_HUU_FIBER_TRUOC,
+        NVL(HT.HIEN_HUU_MYTV, 0) AS HIEN_HUU_MYTV_TRUOC,
+        NVL(HT.HIEN_HUU_TSL, 0) AS HIEN_HUU_TSL_TRUOC,
+        NVL(HT.HIEN_HUU_MESH, 0) AS HIEN_HUU_MESH_TRUOC,
+        NVL(HT.HIEN_HUU_CAM, 0) AS HIEN_HUU_CAM_TRUOC,
+
+        /* C. PTM KỲ HIỆN TẠI */
+        NVL(P.TONG_PTM, 0) AS TONG_PTM,
+        NVL(P.CO_DINH_PTM, 0) AS CO_DINH_PTM,
+        NVL(P.FIBER_PTM, 0) AS FIBER_PTM,
+        NVL(P.MYTV_PTM, 0) AS MYTV_PTM,
+        NVL(P.TSL_PTM, 0) AS TSL_PTM,
+        NVL(P.MESH_PTM, 0) AS MESH_PTM,
+        NVL(P.CAM_PTM, 0) AS CAM_PTM,
+
+        /* D. PTM KỲ TRƯỚC */
+        NVL(P_TRUOC.TONG_PTM, 0) AS TONG_PTM_TRUOC,
+        NVL(P_TRUOC.CO_DINH_PTM, 0) AS CO_DINH_PTM_TRUOC,
+        NVL(P_TRUOC.FIBER_PTM, 0) AS FIBER_PTM_TRUOC,
+        NVL(P_TRUOC.MYTV_PTM, 0) AS MYTV_PTM_TRUOC,
+        NVL(P_TRUOC.TSL_PTM, 0) AS TSL_PTM_TRUOC,
+        NVL(P_TRUOC.MESH_PTM, 0) AS MESH_PTM_TRUOC,
+        NVL(P_TRUOC.CAM_PTM, 0) AS CAM_PTM_TRUOC,
+
+        /* E. THANH LÝ TỔNG KỲ HIỆN TẠI */
+        NVL(T.TONG_TL, 0) AS TONG_TL,
+        NVL(T.CO_DINH_TL, 0) AS CO_DINH_TL,
+        NVL(T.FIBER_TL, 0) AS FIBER_TL,
+        NVL(T.MYTV_TL, 0) AS MYTV_TL,
+        NVL(T.TSL_TL, 0) AS TSL_TL,
+        NVL(T.MESH_TL, 0) AS MESH_TL,
+        NVL(T.CAM_TL, 0) AS CAM_TL,
+
+        /* F. THANH LÝ TỔNG KỲ TRƯỚC */
+        NVL(TT.TONG_TL, 0) AS TONG_TL_TRUOC,
+        NVL(TT.CO_DINH_TL, 0) AS CO_DINH_TL_TRUOC,
+        NVL(TT.FIBER_TL, 0) AS FIBER_TL_TRUOC,
+        NVL(TT.MYTV_TL, 0) AS MYTV_TL_TRUOC,
+        NVL(TT.TSL_TL, 0) AS TSL_TL_TRUOC,
+        NVL(TT.MESH_TL, 0) AS MESH_TL_TRUOC,
+        NVL(TT.CAM_TL, 0) AS CAM_TL_TRUOC,
+
+        /* G. THANH LÝ HIỆN HỮU KỲ HIỆN TẠI */
+        NVL(TH.THANHLY_HIEN_HUU_TONG, 0)            AS THANHLY_HIEN_HUU_TONG,
+
+        NVL(TH.THANHLY_HIEN_HUU_CO_DINH, 0)            AS THANHLY_HIEN_HUU_CO_DINH,
+
+        NVL(TH.THANHLY_HIEN_HUU_FIBER, 0)            AS THANHLY_HIEN_HUU_FIBER,
+
+        NVL(TH.THANHLY_HIEN_HUU_MYTV, 0)            AS THANHLY_HIEN_HUU_MYTV,
+
+        NVL(TH.THANHLY_HIEN_HUU_TSL, 0)            AS THANHLY_HIEN_HUU_TSL,
+
+        NVL(TH.THANHLY_HIEN_HUU_MESH, 0)            AS THANHLY_HIEN_HUU_MESH,
+
+        NVL(TH.THANHLY_HIEN_HUU_CAM, 0)            AS THANHLY_HIEN_HUU_CAM,
+
+        /* H. THANH LÝ HIỆN HỮU KỲ TRƯỚC */
+        NVL(THT.THANHLY_HIEN_HUU_TONG, 0)            AS THANHLY_HIEN_HUU_TONG_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_CO_DINH, 0)            AS THANHLY_HIEN_HUU_CO_DINH_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_FIBER, 0)            AS THANHLY_HIEN_HUU_FIBER_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_MYTV, 0)            AS THANHLY_HIEN_HUU_MYTV_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_TSL, 0)            AS THANHLY_HIEN_HUU_TSL_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_MESH, 0)            AS THANHLY_HIEN_HUU_MESH_TRUOC,
+
+        NVL(THT.THANHLY_HIEN_HUU_CAM, 0)            AS THANHLY_HIEN_HUU_CAM_TRUOC,
+
+        /* I. NHÂN SỰ PHỤ TRÁCH KHU VỰC */
+        NVKT.TEN_NVKT, NVKD.TEN_NVKD, NVAM.TEN_NVAM
+
+    FROM THONG_TIN_KV D
+
+    /* Hiện hữu kỳ hiện tại */
+    LEFT JOIN HIEN_HUU H  ON H.MA_KY = 'HIEN_TAI'
+       AND H.PHANVUNG_ID = D.PHANVUNG_ID  AND H.MA_DV = D.MA_DV  AND H.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Hiện hữu kỳ trước */
+    LEFT JOIN HIEN_HUU HT   ON HT.MA_KY = 'KY_TRUOC'
+       AND HT.PHANVUNG_ID = D.PHANVUNG_ID  AND HT.MA_DV = D.MA_DV  AND HT.KHUVUC_ID = D.KHUVUC_ID
+
+    /* PTM kỳ hiện tại */
+    LEFT JOIN PTM P        ON P.MA_KY = 'HIEN_TAI'
+       AND P.PHANVUNG_ID = D.PHANVUNG_ID  AND P.MA_DV = D.MA_DV  AND P.KHUVUC_ID = D.KHUVUC_ID
+
+    /* PTM kỳ trước */
+    LEFT JOIN PTM P_TRUOC
+        ON P_TRUOC.MA_KY = 'KY_TRUOC'
+         AND P_TRUOC.PHANVUNG_ID = D.PHANVUNG_ID AND P_TRUOC.MA_DV = D.MA_DV  AND P_TRUOC.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Thanh lý tổng kỳ hiện tại */
+    LEFT JOIN THANHLY T        ON T.MA_KY = 'HIEN_TAI'
+       AND T.PHANVUNG_ID = D.PHANVUNG_ID  AND T.MA_DV = D.MA_DV  AND T.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Thanh lý tổng kỳ trước */
+    LEFT JOIN THANHLY TT        ON TT.MA_KY = 'KY_TRUOC'
+       AND TT.PHANVUNG_ID = D.PHANVUNG_ID  AND TT.MA_DV = D.MA_DV  AND TT.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Thanh lý hiện hữu kỳ hiện tại */
+    LEFT JOIN THANHLY_HIEN_HUU TH        ON TH.MA_KY = 'HIEN_TAI'
+       AND TH.PHANVUNG_ID = D.PHANVUNG_ID  AND TH.MA_DV = D.MA_DV  AND TH.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Thanh lý hiện hữu kỳ trước */
+    LEFT JOIN THANHLY_HIEN_HUU THT        ON THT.MA_KY = 'KY_TRUOC'
+       AND THT.PHANVUNG_ID = D.PHANVUNG_ID  AND THT.MA_DV = D.MA_DV  AND THT.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Nhân viên kỹ thuật */
+    LEFT JOIN NVKT        ON NVKT.PHANVUNG_ID = D.PHANVUNG_ID
+       AND NVKT.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Nhân viên kinh doanh */
+    LEFT JOIN NVKD        ON NVKD.PHANVUNG_ID = D.PHANVUNG_ID
+       AND NVKD.KHUVUC_ID = D.KHUVUC_ID
+
+    /* Nhân viên AM */
+    LEFT JOIN NVAM        ON NVAM.PHANVUNG_ID = D.PHANVUNG_ID
+       AND NVAM.KHUVUC_ID = D.KHUVUC_ID
+
+    ORDER BY
+        D.PHANVUNG_ID, D.MA_DV, D.KHUVUC_ID;
+
+END MA_TRAN_PHONG_THU_TAN_CONG;
+
+END DHXS_KINHDOANH_HUUTUYEN;

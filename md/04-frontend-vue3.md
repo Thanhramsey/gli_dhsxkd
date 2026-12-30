@@ -128,6 +128,8 @@ export const useDashboardStore = defineStore('dashboard', {
 
 ## Quy ước đặt tên
 
+- Không dùng tiền tố class CSS `ad-`, `ads-` hoặc tên giống vị trí quảng cáo cho khung nghiệp vụ. Bộ lọc quảng cáo có thể tự ẩn các class như `ad-content`, `ad-panel`, `ad-heading`, làm màn hình trắng và biểu đồ có kích thước 0. Màn hình tấn công–phòng thủ dùng tiền tố `tcpt-`.
+
 - Component: PascalCase (`RevenueChart.vue`).
 - Composable: `useXxx.ts`.
 - Store: `xxx.store.ts`.

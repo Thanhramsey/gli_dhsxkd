@@ -1,0 +1,112 @@
+CREATE OR REPLACE PACKAGE BODY NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN
+AS
+
+--- DOANH THU NHÓM CNTT
+PROCEDURE BAO_CAO_CNTT(P_TUNGAY  IN VARCHAR2,P_DENNGAY IN VARCHAR2, P_RESULT  OUT SYS_REFCURSOR)
+AS
+    V_TUNGAY  DATE;
+    V_DENNGAY DATE;
+BEGIN
+
+    -- 1. Chuyển đổi tham số ngày
+    V_TUNGAY  := TO_DATE(P_TUNGAY, 'DD/MM/YYYY');
+    V_DENNGAY := TO_DATE(P_DENNGAY, 'DD/MM/YYYY');
+
+    -- 2. Kiểm tra ngày
+    IF V_TUNGAY > V_DENNGAY THEN
+        RAISE_APPLICATION_ERROR(
+            -20001,
+            'Từ ngày không được lớn hơn đến ngày!'
+        );
+    END IF;
+
+    -- 3. Truy vấn báo cáo
+    OPEN P_RESULT FOR
+
+    SELECT
+        DV2.MA_DV, DV2.TEN_DV, DV1.TEN_DV AS TO_DV, NV.MA_NV, NV.TEN_NV, B.MA_TB, B.TEN_TB, B.NGAY_HT,
+        SUM(D.TIEN) AS DOANH_THU,
+        SUM(
+            CASE
+                WHEN D.KHOANMUCTT_ID = 11
+                THEN D.TIEN
+                ELSE 0
+            END
+        ) AS DOANHTHU_TTC,
+
+        SUM(
+            CASE
+                WHEN D.KHOANMUCTT_ID <> 11
+                THEN D.TIEN
+                ELSE 0
+            END
+        ) AS DOANHTHU_TBI,
+
+        SUM(
+            CASE
+                WHEN CDS.NHOMABC = 'A'
+                THEN D.TIEN
+                ELSE 0
+            END
+        ) AS DOANHTHU_A,
+
+        SUM(
+            CASE
+                WHEN CDS.NHOMABC = 'B'
+                THEN D.TIEN
+                ELSE 0
+            END
+        ) AS DOANHTHU_B,
+
+        SUM(
+            CASE
+                WHEN CDS.NHOMABC = 'C'
+                THEN D.TIEN
+                ELSE 0
+            END
+        ) AS DOANHTHU_C,
+
+        LH.LOAIHINH_TB
+
+    FROM
+    (
+        SELECT
+            A.THUEBAO_ID, B.HDTB_ID, A.THANG_BD, A.THANG_KT, A.PHANVUNG_ID
+        FROM V_DB_DATCOC A
+        JOIN V_HDTB_DATCOC B            ON A.THUEBAO_DC_ID = B.THUEBAO_DC_ID
+           AND A.PHANVUNG_ID = B.PHANVUNG_ID
+        WHERE A.DICHVUVT_ID IN (13,14,15,16)
+          AND A.CUOC_DC > 0 AND A.TIEN_THOAI IS NULL
+
+        UNION ALL
+        SELECT
+            A.THUEBAO_ID, A.HDTB_ID,  NVL(A.THANG_BDDC, A.THANG_BD) AS THANG_BD,  NVL(A.THANG_KTDC, A.THANG_KT) AS THANG_KT,  A.PHANVUNG_ID
+        FROM V_KHUYENMAI_DBTB A
+        JOIN V_HD_THUEBAO B            ON A.HDTB_ID = B.HDTB_ID
+           AND A.PHANVUNG_ID = B.PHANVUNG_ID
+        WHERE B.DICHVUVT_ID IN (13,14,15,16)
+          AND A.DATCOC_CSD > 0  AND A.TIEN_THOAI IS NULL
+    ) A
+
+    JOIN V_HD_THUEBAO B        ON A.HDTB_ID = B.HDTB_ID
+       AND A.PHANVUNG_ID = B.PHANVUNG_ID
+    JOIN V_HD_KHACHHANG C       ON B.HDKH_ID = C.HDKH_ID
+       AND B.PHANVUNG_ID = C.PHANVUNG_ID
+    JOIN V_CT_PHIEUTT D        ON A.HDTB_ID = D.HDTB_ID
+       AND A.PHANVUNG_ID = D.PHANVUNG_ID  AND D.TIEN > 0
+    JOIN V_NHANVIEN NV        ON NVL(C.NHANVIENGT_ID, C.CTV_ID) = NV.NHANVIEN_ID
+       AND C.PHANVUNG_ID = NV.PHANVUNG_ID
+    JOIN V_DONVI DV1        ON NV.DONVI_ID = DV1.DONVI_ID
+       AND NV.PHANVUNG_ID = DV1.PHANVUNG_ID
+    JOIN V_DONVI DV2        ON DV1.DONVI_CHA_ID = DV2.DONVI_ID
+       AND DV1.PHANVUNG_ID = DV2.PHANVUNG_ID
+    JOIN LOAIHINH_TB LH       ON B.LOAITB_ID = LH.LOAITB_ID
+    JOIN DM_NHOM_DVS CDS        ON B.LOAITB_ID = CDS.LOAITB_ID
+    WHERE B.NGAY_HT >= V_TUNGAY      AND B.NGAY_HT < V_DENNGAY + 1
+    GROUP BY
+        DV2.MA_DV, DV2.TEN_DV, DV1.TEN_DV, NV.MA_NV, NV.TEN_NV, B.MA_TB, B.TEN_TB, B.NGAY_HT, LH.LOAIHINH_TB
+    ORDER BY
+        DV2.MA_DV, DV2.TEN_DV, B.NGAY_HT;
+
+END BAO_CAO_CNTT;
+-------------------------------------------------------------------------------------

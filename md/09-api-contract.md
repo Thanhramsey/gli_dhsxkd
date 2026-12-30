@@ -88,6 +88,19 @@ Task11 bổ sung vào response PTM mà không đổi endpoint/body:
 
 Phạm vi PTM `area` bao gồm cả `TTCSKH`, `TTKDGP` dưới dạng đơn vị riêng. Các dòng này có `unitCode` dạng `TTCSKH:MA_DV` / `TTKDGP:MA_DV`, `isTerritory: false` trong cả `rows` và `subscriberRows`; không hiển thị trên bản đồ vùng. Dùng nguyên `unitCode` đó khi gọi `/kpi/v2-unit-trend`.
 
+## Điều hành dịch vụ CNTT
+
+- `POST /dhsxkd/cntt/report`, body `{ "fromDate": "2026-11-01", "toDate": "2026-11-30" }`; JWT + MENU_ID đúng `/dhsxkd/cntt`. Ngày ISO thực, cùng tháng, từ <= đến; sai/thừa trường trả 400 trước khi gọi Oracle.
+- Response envelope chuẩn, `data: { fromDate, toDate, rows }`. Row gồm `id, unitCode, unitName, teamName, employeeCode, employeeName, subscriberCode, subscriberName, completedDate, service, revenue, prepaidRevenue, equipmentRevenue, groupARevenue, groupBRevenue, groupCRevenue`.
+- Ngày YYYY-MM-DD theo Oracle DATE địa phương hoặc null. Tiền đồng dạng number/null, giữ số 0; mã là string. Không phân trang/loại trùng ở API. Cursor rỗng trả rows rỗng; cursor thiếu/không hợp lệ trả 503, lỗi Oracle qua filter hệ thống.
+- Không thay endpoint báo cáo CNTT cũ. Mapping, cách tổng hợp và giao diện trong `18-business-cntt.md`.
+
+## Điều hành tấn công – phòng thủ
+
+- `POST /dhsxkd/tancong-phongthu/report`, body `{ "fromDate": "2026-12-01", "toDate": "2026-12-20" }`; JWT và MENU_ID đúng URL, validate ngày thực/cùng tháng/từ <= đến. Bind DATE, không nhận tên SQL/proc từ client.
+- Response envelope chuẩn, data `{ fromDate, toDate, previousFromDate, previousToDate, rows }`. Metadata kỳ trước khớp ADD_MONTHS Oracle, bảo toàn ngày cuối tháng. Row gồm định danh phân vùng/đơn vị/khu vực, tên nhân sự ba vai trò, `services` với all/fixed/fiber/mytv/tsl/mesh/camera, mỗi dịch vụ có current/previous bốn trường existing/developed/terminated/existingTerminated dạng number/null. Không trả tỷ lệ từ nguồn giả, frontend tính từ số gốc.
+- Cursor thiếu trả 503; rỗng trả rows rỗng; lỗi Oracle qua filter chung. Khóa và công thức/đánh giá/XLSX trong `19-attack-defense.md`. Không thay API CNTT/hữu tuyến.
+
 ## Chuyển sang SSO
 
 `JwtAuthGuard`, `AuthenticatedUser` và contract `/auth/me` được giữ ổn định. Khi có thông tin OIDC chính thức, thay bước nhận `MA_ND` trong `/auth/login` bằng callback SSO và ánh xạ claim SSO sang đúng `MA_ND`.

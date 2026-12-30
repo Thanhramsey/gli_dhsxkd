@@ -81,6 +81,18 @@ Hai bảng cũ `NBH_NHOM_ND` và `NBH_NHOM_ND_MENU` không được ứng dụng
 - Mã địa bàn L2 là VNPT `237.7xx`, I2 là TTVT `237.3xx`. FE dùng `normalizeRevenueTerritories` để đồng nhất định danh hiển thị theo tên, không cộng hai KPI. `sourceUnitCode` giữ MA_DV nguồn; lịch sử gửi đúng mã nguồn của KPI đang chọn, không gửi mã `area:*` xuống DB.
 - Kiểm tra FE: `node --test tests/kpi-operating.test.cjs`; BE: `vitest run src/modules/kpi/kpi.operating.spec.ts`.
 
+## Điều hành tấn công – phòng thủ thuê bao
+
+- `NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN.MA_TRAN_PHONG_THU_TAN_CONG`: P_TUNGAY IN DATE, P_DENNGAY IN DATE, P_RESULT OUT SYS_REFCURSOR; xác minh Oracle và `task tancong/package.txt`. Kỳ trước do proc tính ADD_MONTHS(-1), ngày cuối lấy hết qua mốc loại trừ +1.
+- Khóa khu vực PHANVUNG_ID/MA_DV/KHUVUC_ID; tên đơn vị/khu vực, TEN_NVKT/TEN_NVKD/TEN_NVAM; bốn số lượng hiện hữu/PTM/TL tổng/TL hiện hữu, cho tổng và sáu dịch vụ, cả kỳ này và hậu tố _TRUOC. Không dùng TL tổng tính giữ chân, không cộng nhóm dịch vụ làm tổng. Chi tiết `19-attack-defense.md`.
+- Nguồn danh sách khu vực là tập hiện hữu hai kỳ, không bao gồm khu vực chỉ phát sinh PTM mà không có trong tập này. Giữ nguyên proc, không tự mở rộng nguồn.
+
+## Điều hành kinh doanh — Dịch vụ CNTT
+
+- Proc `NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN.BAO_CAO_CNTT`, đã đối chiếu Oracle và `task13_dvcntt/package.txt`: `P_TUNGAY IN VARCHAR2`, `P_DENNGAY IN VARCHAR2` (DD/MM/YYYY), `P_RESULT OUT SYS_REFCURSOR`.
+- Cột đơn vị phát triển/tổ đội/nhân viên/thuê bao: `MA_DV, TEN_DV, TO_DV, MA_NV, TEN_NV, MA_TB, TEN_TB, NGAY_HT, LOAIHINH_TB`. Không có địa bàn thuê bao riêng, kế hoạch hay điểm.
+- `DOANH_THU`, `DOANHTHU_TTC` (trả trước), `DOANHTHU_TBI` (thiết bị), `DOANHTHU_A/B/C`: đơn vị đồng, đã được người dùng xác nhận. Tổng chỉ cộng DOANH_THU; giữ các cách chia doanh thu riêng, không cộng chồng, không tự loại dòng trùng MA_TB. Chi tiết trong `18-business-cntt.md`.
+
 ## Dữ liệu giao ban v2 — Doanh thu PTM
 
 - Tab `Doanh thu PTM` gọi `NBH_CDS_NEW.BCGIAOBAN_GLI.SP_VIEW_PTM(P_MONTH, RSOUT)` với `P_MONTH` dạng `YYYYMM` bằng Oracle bind variable.
