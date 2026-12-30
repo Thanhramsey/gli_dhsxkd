@@ -8,6 +8,8 @@ import { MenuService } from '../menu/menu.service.js';
 import type { MenuItem } from '../menu/menu.types.js';
 import { AdminRepository } from './admin.repository.js';
 import { hashPassword } from '../auth/password.js';
+import { ReportRuntimeService } from '../report-runtime/report-runtime.service.js';
+import { REPORT_PATH } from '../report-runtime/report-runtime.config.js';
 import type {
   AssignIdsDto,
   CreateGroupDto,
@@ -27,6 +29,7 @@ export class AdminService {
   constructor(
     private readonly repository: AdminRepository,
     private readonly menuService: MenuService,
+    private readonly reportRuntime: ReportRuntimeService,
   ) {}
 
   users(search?: string) {
@@ -130,7 +133,8 @@ export class AdminService {
     )) {
       throw new ConflictException('Tên nhóm báo cáo đã tồn tại');
     }
-    await this.repository.createReportGroup({ name, note: input.note?.trim() });
+    await this.assertGroupMenu(input.menuId);
+    await this.repository.createReportGroup({ name, note: input.note?.trim(), menuId: input.menuId });
   }
 
   async updateReportGroup(
@@ -149,6 +153,7 @@ export class AdminService {
     const affected = await this.repository.updateReportGroup(id, {
       name,
       note: input.note === undefined ? current.note ?? undefined : input.note.trim(),
+      menuId: await this.assertGroupMenu(input.menuId === undefined ? current.menuId ?? undefined : input.menuId, id),
     });
     if (!affected) throw new NotFoundException('Không tìm thấy nhóm báo cáo');
   }
@@ -166,15 +171,19 @@ export class AdminService {
   }
 
   async createReport(input: CreateReportDto): Promise<void> {
+    if (input.runtime && !input.groupId) throw new BadRequestException('Cần chọn nhóm cho báo cáo');
     await this.assertReportGroupExists(input.groupId);
+    if (input.runtime) input.runtime = await this.reportRuntime.validate(input.runtime) as unknown as Record<string, unknown>;
     await this.repository.createReport(this.normalizeReport(input));
   }
 
   async updateReport(id: string, input: UpdateReportDto): Promise<void> {
+    if (input.runtime && !input.groupId) throw new BadRequestException('Cần chọn nhóm cho báo cáo');
     if (!(await this.repository.reportExists(id))) {
       throw new NotFoundException('Không tìm thấy báo cáo');
     }
     await this.assertReportGroupExists(input.groupId);
+    if (input.runtime) input.runtime = await this.reportRuntime.validate(input.runtime, id) as unknown as Record<string, unknown>;
     const affected = await this.repository.updateReport(id, this.normalizeReport(input));
     if (!affected) throw new NotFoundException('Không tìm thấy báo cáo');
   }
@@ -199,6 +208,13 @@ export class AdminService {
     const current = menus.find((menu) => menu.id === id);
     if (!current) throw new NotFoundException('Không tìm thấy menu');
     const parentId = input.parentId === undefined ? current.parentId : input.parentId || null;
+    const linkedGroups = await this.repository.findReportGroups();
+    if (linkedGroups.some(group => group.menuId === id)) {
+      const nextUrl = input.url === undefined ? current.path : input.url;
+      const path = nextUrl?.startsWith('/') ? nextUrl : `/${nextUrl ?? ''}`;
+      if (!REPORT_PATH.test(path) || (input.isHeading ?? current.isHeading)) throw new BadRequestException('Menu đang gán nhóm báo cáo phải có URL /bao-cao/... và không là tiêu đề');
+      if (linkedGroups.some(group => group.menuId !== id && group.menuPath && `/${group.menuPath.replace(/^\//,'').replace(/\/$/,'')}` === path)) throw new ConflictException('URL này đã thuộc nhóm báo cáo khác');
+    }
     if (parentId === id) throw new BadRequestException('Menu không thể là cha của chính nó');
     const currentNode = this.findNode(catalog, id);
     if (parentId && currentNode && this.flatten(currentNode.children).some((menu) => menu.id === parentId)) {
@@ -217,6 +233,7 @@ export class AdminService {
   }
 
   async deleteMenu(id: string): Promise<void> {
+    if ((await this.repository.findReportGroups()).some(group => group.menuId === id)) throw new ConflictException('Menu đang gán cho nhóm báo cáo; hãy bỏ liên kết trước');
     if (await this.repository.countMenuChildren(id)) {
       throw new ConflictException('Hãy xóa hoặc chuyển các menu con trước');
     }
@@ -238,7 +255,21 @@ export class AdminService {
     }
   }
 
+  private async assertGroupMenu(menuId?: string, groupId?: string): Promise<string | undefined> {
+    if (!menuId) return undefined;
+    const menu = this.flatten(await this.menuService.getCatalog()).find(item => item.id === menuId);
+    const path = menu?.path?.startsWith('/') ? menu.path : `/${menu?.path ?? ''}`;
+    if (!menu || menu.isHeading || !REPORT_PATH.test(path)) throw new BadRequestException('Chọn menu báo cáo có URL /bao-cao/...');
+    if ((await this.repository.findReportGroups()).some(group => group.id !== groupId && (group.menuId === menuId || (group.menuPath && `/${group.menuPath.replace(/^\//,'').replace(/\/$/,'')}` === path)))) throw new ConflictException('Menu/URL này đã gán cho nhóm báo cáo khác');
+    return menuId;
+  }
+
   private normalizeReport(input: CreateReportDto | UpdateReportDto) {
+    if (input.runtime) return { name: input.name.trim(), groupId: input.groupId?.trim(), sql: JSON.stringify(input.runtime), tm4: '0', tm6: '0', tm7: '0', procedurePackage: '1', reportView: '1', reportExport: input.runtime.excel || input.runtime.pdf ? '1' : '0' };
+    // Legacy fields are NUMBER columns in Oracle; do not save identifiers or URLs into them.
+    for (const key of ['tm1','tm2','tm3','tm4','tm5','tm6','tm7','reportView','reportExport','procedurePackage'] as const) {
+      if (input[key]?.trim() && !/^\d+$/.test(input[key]!.trim())) throw new BadRequestException(`${key} chỉ nhận mã số; dùng cấu hình báo cáo để khai báo tham số/URL/procedure`);
+    }
     return {
       name: input.name.trim(),
       sql: input.sql?.trim(),

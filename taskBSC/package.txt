@@ -1,9 +1,13 @@
-Viễn thông chấm BSC để xếp hạng đơn vị để tính lương , có chấm BSC cho địa bàn và cá nhân. Hiện sẽ làm cho địa bàn , đơn vị trước. 
-Hiện đang tính cho TTVT và cả VNPT .
-tÔI CÓ ĐÍNH KÈM FILE Công bố BSC Công bố BSC Tap the_T8.2026 fn.xlsx LÀ 1 FILE CHẤM BSC tháng 08 của Viễn thông gia lai .
-có sheet Công bố là điểm đã tính 
-Bsc_tap_the là số liệu tính cho từng đơn vị .
+Hiện đã có menu nhóm vào cáo và báo cáo á . Hiện sẽ thực hiện code cho phân hệ báo cáo .
 
-Hiện người làm dữ liệu  mới đưa dư liệu vào select * from tonghop_kq_bsc_dv, hiện trong đó mới chỉ có số liệu F2.1 của thang 202610.
+Hiễn đã có menu nhóm báo cáo ,và báo cáo để cấu hình các nhóm và báo cáo
 
+Giowf t mới tạo 1 menu  /bao-cao/pttb .
+
+Giowf m hãy giúp t chỉnh sửa phần nhóm báo cáo , và báo cao để sao cho người dùng có thể tự cấu hình các thống tin như ( báo cáo lấy dữ liệu từ pakcage, proc nào ) các tham số ra số . 
+Tham số ngày , select ,... => báo cáo sẽ gán với URL nào . 
+
+Hiện sẽ map thử cái báo cáo này PACKAGE BODY BAO_CAO_GLI_PT_TB cho cái menu /bao-cao/pttb.
+
+Yêu cầu báo cáo thiết kế dễ xem ,đúng đầy đủ số liệu , cho phép kết xuất excel , pdf 
 

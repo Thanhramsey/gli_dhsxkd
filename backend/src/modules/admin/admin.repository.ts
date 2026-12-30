@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import oracledb from 'oracledb';
+import { decodeRuntimeConfig } from '../report-runtime/report-runtime.config.js';
 import { OracleService } from '../../database/oracle.service.js';
 import type {
   AdminGroup,
@@ -41,6 +42,9 @@ interface EmployeeRow {
 }
 
 interface ReportGroupRow {
+  MENU_ID: unknown;
+  MENU_URL: unknown;
+  MENU_NAME: unknown;
   NHOMBC_ID: unknown;
   NHOM_BC: unknown;
   GHICHU: unknown;
@@ -72,8 +76,7 @@ export class AdminRepository {
   async findUsers(search = ''): Promise<AdminUser[]> {
     const normalizedSearch = search.trim().toUpperCase();
     const rows = await this.oracleService.executeQuery<UserRow>(
-      `SELECT * FROM (
-         SELECT u.MA_ND, NVL(nv.TEN_NV, u.TEN_NV) AS TEN_ND,
+      `SELECT u.MA_ND, NVL(nv.TEN_NV, u.TEN_NV) AS TEN_ND,
                 u.NHANVIEN_ID, u.TRANGTHAI, u.LEVEL_ROLE,
                 NVL(nv.MA_NV, u.MA_NV) AS MA_NV,
                 NVL(nv.TEN_NV, u.TEN_NV) AS TEN_NV, dv.TEN_DV,
@@ -86,8 +89,7 @@ export class AdminRepository {
              OR UPPER(u.MA_ND) LIKE :searchLike
              OR UPPER(u.TEN_NV) LIKE :searchLike
              OR UPPER(nv.TEN_NV) LIKE :searchLike
-          ORDER BY u.MA_ND
-       ) WHERE ROWNUM <= 500`,
+          ORDER BY u.MA_ND`,
       {
         searchText: normalizedSearch || null,
         searchLike: normalizedSearch ? `%${normalizedSearch}%` : null,
@@ -294,10 +296,11 @@ export class AdminRepository {
 
   async findReportGroups(): Promise<ReportGroup[]> {
     const rows = await this.oracleService.executeQuery<ReportGroupRow>(
-      `SELECT g.NHOMBC_ID, g.NHOM_BC, g.GHICHU,
+      `SELECT g.NHOMBC_ID, g.NHOM_BC, g.GHICHU, g.MENU_ID, m.MENU_URL, m.MENU_NAME,
               (SELECT COUNT(*) FROM ONEBSS_BAOCAO_GLI b
                 WHERE b.NHOMBC_ID = g.NHOMBC_ID) AS REPORT_COUNT
          FROM ONEBSS_NHOMBC_GLI g
+         LEFT JOIN GLI_MENU m ON m.MENU_ID = g.MENU_ID
         ORDER BY g.NHOM_BC, g.NHOMBC_ID`,
     );
     return rows.map((row) => ({
@@ -305,10 +308,13 @@ export class AdminRepository {
       name: this.text(row.NHOM_BC),
       note: this.nullableText(row.GHICHU),
       reportCount: Number(row.REPORT_COUNT ?? 0),
+      menuId: this.nullableText(row.MENU_ID),
+      menuPath: this.nullableText(row.MENU_URL),
+      menuName: this.nullableText(row.MENU_NAME),
     }));
   }
 
-  createReportGroup(input: { name: string; note?: string }): Promise<void> {
+  createReportGroup(input: { name: string; note?: string; menuId?: string }): Promise<void> {
     return this.oracleService.withTransaction(async (connection) => {
       await connection.execute('LOCK TABLE ONEBSS_NHOMBC_GLI IN EXCLUSIVE MODE');
       const idResult = await connection.execute<{ NEXT_ID: number }>(
@@ -317,12 +323,13 @@ export class AdminRepository {
         { outFormat: oracledb.OUT_FORMAT_OBJECT },
       );
       await connection.execute(
-        `INSERT INTO ONEBSS_NHOMBC_GLI (NHOMBC_ID, NHOM_BC, GHICHU)
-         VALUES (:id, :name, :note)`,
+        `INSERT INTO ONEBSS_NHOMBC_GLI (NHOMBC_ID, NHOM_BC, GHICHU, MENU_ID)
+         VALUES (:id, :name, :note, :menuId)`,
         {
           id: idResult.rows?.[0]?.NEXT_ID,
           name: input.name,
           note: input.note || null,
+          menuId: input.menuId || null,
         },
       );
     });
@@ -330,13 +337,13 @@ export class AdminRepository {
 
   updateReportGroup(
     id: string,
-    input: { name: string; note?: string },
+    input: { name: string; note?: string; menuId?: string },
   ): Promise<number> {
     return this.oracleService.executeMutation(
       `UPDATE ONEBSS_NHOMBC_GLI
-          SET NHOM_BC = :name, GHICHU = :note
+          SET NHOM_BC = :name, GHICHU = :note, MENU_ID = :menuId
         WHERE NHOMBC_ID = :id`,
-      { id, name: input.name, note: input.note || null },
+      { id, name: input.name, note: input.note || null, menuId: input.menuId || null },
     );
   }
 
@@ -387,6 +394,7 @@ export class AdminRepository {
       groupId: this.nullableText(row.NHOMBC_ID),
       groupName: this.nullableText(row.NHOM_BC),
       procedurePackage: this.nullableText(row.PROC_PK),
+      runtime: decodeRuntimeConfig(this.nullableText(row.STRING_SQL)),
     }));
   }
 
@@ -531,7 +539,7 @@ export class AdminRepository {
   private reportBinds(input: ReportMutationInput) {
     return {
       name: input.name,
-      sql: input.sql || null,
+      sql: { dir: oracledb.BIND_IN, type: oracledb.CLOB, val: input.sql || null },
       tm1: input.tm1 || null,
       tm2: input.tm2 || null,
       tm3: input.tm3 || null,

@@ -58,6 +58,7 @@ export class OracleService implements OnModuleInit, OnApplicationShutdown {
 		packageName: string,
 		procedureName: string,
 		binds: oracledb.BindParameters,
+		options: { readOnly?: boolean } = {},
 	): Promise<OracleProcedureResult> {
 		if (!this.pool) {
 			throw new ServiceUnavailableException('Database is not available');
@@ -78,6 +79,7 @@ export class OracleService implements OnModuleInit, OnApplicationShutdown {
 		const connection = await this.pool.getConnection();
 
 		try {
+			if(options.readOnly){await connection.rollback();await connection.execute('SET TRANSACTION READ ONLY');}
 			const result = await connection.execute(statement, binds, {
 				outFormat: oracledb.OUT_FORMAT_OBJECT,
 			});
@@ -85,7 +87,7 @@ export class OracleService implements OnModuleInit, OnApplicationShutdown {
 
 			return { ...result, outBinds };
 		} finally {
-			await connection.close();
+			try{if(options.readOnly)await connection.rollback();}finally{await connection.close();}
 		}
 	}
 

@@ -35,6 +35,15 @@ Tất cả response thành công được bọc theo `{ success, data, meta }`. 
 - UI chọn Trong tháng/Lũy kế trong báo cáo và bản đồ; vòng tròn đã thu/còn phải thu và thanh tiến độ theo Trả trước/Trả sau dùng bộ cột tương ứng. Số còn phải thu tháng tính từ tổng phát sinh trừ tổng đã thu; lũy kế lấy nguyên `LK_CON_PHAITHU`. Số âm thể hiện thu vượt. Tỷ lệ và điểm dùng đúng cột DB, không tự suy diễn kế hoạch.
 - Xếp hạng tháng giữ `XEP_HANG`. Nguồn chưa có xếp hạng lũy kế: UI xếp theo `LK_TYLE_THANHTOAN` giảm dần trong từng KPI, giữ đồng hạng khi bằng nhau và ghi rõ hạng theo tỷ lệ. Điểm lũy kế dùng `LK_DIEM`. Bảng cấp tỉnh không hiển thị điểm/hạng. So T−1 chỉ hiển thị trong chế độ tháng.
 
+## Báo cáo tự cấu hình
+
+- `POST /report-runtime/source/inspect`: JWT + quyền MenuAdmin; body `{source:'SCHEMA.PACKAGE.PROCEDURE'}`. Kiểm tra nguồn nhập tay trong schema ứng dụng và nạp metadata tham số, không chạy proc. Không còn API liệt kê toàn bộ nguồn `/sources`.
+- `GET /report-runtime/catalog?path=/bao-cao/pttb`: JWT + đúng MENU_ID của nhóm; trả `{id,name,path,reports:[{id,name}]}`. Vào menu chỉ lấy nhóm và danh sách báo cáo, không gọi proc.
+- `GET /report-runtime/definition?path=/bao-cao/pttb&reportId=1`: kiểm tra menu và báo cáo thuộc nhóm, trả tên/bộ lọc/options/cột/cờ xuất; chưa gọi proc. Không trả SQL/source cho người xem.
+- `POST /report-runtime/run`: body `{ path, reportId: '1', values: { P_TUNGAY: '2026-12-01', P_DENNGAY: '2026-12-30', P_LOAI_BC: '1', P_DONVI: 'ALL' } }`; kiểm tra quyền nhóm + báo cáo thuộc nhóm, nguồn và metadata lưu server, typed bind. Trả `{id,name,path,values,columns,rows,total,generatedAt,excel,pdf}`. Giữ dòng trùng và mã text; cột mới tự bổ sung. Chạy khi người xem nhấn Lấy số liệu.
+- `/admin/report-groups` nhận thêm `menuId`, một menu gắn một nhóm qua ONEBSS_NHOMBC_GLI.MENU_ID; URL lấy từ GLI_MENU. `/admin/reports` nhận runtime và groupId bắt buộc cho báo cáo procedure, không gán URL riêng cho từng báo cáo. Xem migration trước khi triển khai ở `20-configured-reports.md`.
+- `/bao-cao/:reportPath(.*)*` dùng renderer chung; chi tiết cấu hình và vận hành trong `20-configured-reports.md`.
+
 ## BSC tập thể
 
 - `GET /bsc/units`: danh mục `{ units: [{ code, name, group }] }` gồm đầy đủ các phòng/trung tâm/TTVT/VNPT từ `v_donvi_diaban`, độc lập số liệu BSC tháng. Không gồm dòng tổng tỉnh/KXĐ; group là TTVT/VNPT/OTHER. Dùng cho select, không làm thay đổi điểm hoặc hạng trong `/bsc/report`.

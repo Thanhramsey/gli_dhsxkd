@@ -17,11 +17,22 @@ describe('AdminRepository', () => {
     expect(sql).toContain('g.NHOMND_ID = u.LEVEL_ROLE');
     expect(sql).not.toContain('V_NGUOIDUNG_NHOMND');
     expect(sql).not.toContain('UPPER(u.TEN_ND)');
+    expect(sql).not.toMatch(/ROWNUM|FETCH\s+(FIRST|NEXT)/i);
     expect(executeQuery).toHaveBeenCalledTimes(1);
     expect(binds).toEqual({
       searchText: 'HABTT.BDH',
       searchLike: '%HABTT.BDH%',
     });
+  });
+
+  it('keeps users beyond the first 500 available to the management screen', async () => {
+    const rows = Array.from({ length: 542 }, (_, i) => ({ MA_ND: `user${i}`, TEN_ND: `User ${i}`, NHANVIEN_ID: i }));
+    rows.push({ MA_ND: 'later.user', TEN_ND: 'Later User', NHANVIEN_ID: 999 });
+    const executeQuery = vi.fn().mockResolvedValue(rows);
+    const users = await new AdminRepository({ executeQuery } as unknown as OracleService).findUsers();
+    expect(users).toHaveLength(543);
+    expect(users.at(-1)?.account).toBe('later.user');
+    expect(executeQuery.mock.calls[0]?.[0]).not.toMatch(/ROWNUM|FETCH\s+(FIRST|NEXT)/i);
   });
 
   it('maps report definitions including SQL and TM parameters', async () => {

@@ -96,6 +96,11 @@ export const router = createRouter({
       component: () => import('../views/HrImportView.vue'),
     },
     {
+      path: '/bao-cao/:reportPath(.*)*',
+      name: 'configured-report',
+      component: () => import('../views/ConfiguredReportView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'module-placeholder',
       component: () => import('../views/ModulePlaceholderView.vue'),

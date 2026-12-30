@@ -55,7 +55,7 @@ describe('SQL injection regression checks (mock database only)', () => {
     expect(sql).toContain('STRING_SQL = :sql');
     expect(sql).not.toContain(sqlText);
     expect(sql).not.toContain(payload);
-    expect(binds).toMatchObject({ id: payload, name: payload, sql: sqlText, groupId: payload });
+    expect(binds).toMatchObject({ id: payload, name: payload, sql: { val: sqlText, type: expect.anything() }, groupId: payload });
     expect(executeMutation).toHaveBeenCalledTimes(1);
   });
 

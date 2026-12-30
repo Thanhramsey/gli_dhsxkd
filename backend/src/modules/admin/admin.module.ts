@@ -5,9 +5,10 @@ import { AuthModule } from '../auth/auth.module.js';
 import { AdminController } from './admin.controller.js';
 import { AdminRepository } from './admin.repository.js';
 import { AdminService } from './admin.service.js';
+import { ReportRuntimeModule } from '../report-runtime/report-runtime.module.js';
 
 @Module({
-  imports: [AuthModule, MenuModule],
+  imports: [AuthModule, MenuModule, ReportRuntimeModule],
   controllers: [AdminController],
   providers: [AdminRepository, AdminService, MenuAdminGuard],
 })

@@ -1,0 +1,9 @@
+Viễn thông chấm BSC để xếp hạng đơn vị để tính lương , có chấm BSC cho địa bàn và cá nhân. Hiện sẽ làm cho địa bàn , đơn vị trước. 
+Hiện đang tính cho TTVT và cả VNPT .
+tÔI CÓ ĐÍNH KÈM FILE Công bố BSC Công bố BSC Tap the_T8.2026 fn.xlsx LÀ 1 FILE CHẤM BSC tháng 08 của Viễn thông gia lai .
+có sheet Công bố là điểm đã tính 
+Bsc_tap_the là số liệu tính cho từng đơn vị .
+
+Hiện người làm dữ liệu  mới đưa dư liệu vào select * from tonghop_kq_bsc_dv, hiện trong đó mới chỉ có số liệu F2.1 của thang 202610.
+
+

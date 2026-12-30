@@ -31,6 +31,7 @@ biểu đồ Apache ECharts, và tích hợp SSO tập đoàn VNPT trong tương
 | `17-huu-tuyen.md` | Điều hành hữu tuyến: proc, khoảng ngày, kế hoạch đơn vị phát triển và bản đồ địa bàn thuê bao |
 | `18-business-cntt.md` | Điều hành dịch vụ CNTT: proc, nhóm doanh thu, đơn vị/tổ đội/nhân viên, bản đồ và Excel |
 | `19-attack-defense.md` | Tấn công–phòng thủ thuê bao: hai kỳ, bình quân có trọng số, ma trận, bản đồ và khu vực phụ trách |
+| `20-configured-reports.md` | Báo cáo tự cấu hình: nguồn proc, tham số động, URL/menu, xuất Excel/PDF và báo cáo PT thuê bao |
 
 ## Nguyên tắc AI cần tuân thủ khi code dự án này
 

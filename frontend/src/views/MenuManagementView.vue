@@ -27,7 +27,7 @@ const employees = ref<EmployeeOption[]>([])
 const employeeSearch = ref('')
 const employeeLoading = ref(false)
 const selectedEmployee = ref<EmployeeOption | null>(null)
-let employeeSearchTimer: ReturnType<typeof window.setTimeout> | undefined
+let employeeSearchTimer: number | undefined
 let employeeRequestId = 0
 
 const userDialog = ref(false)

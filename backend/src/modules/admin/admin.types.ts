@@ -26,6 +26,9 @@ export interface EmployeeOption {
 }
 
 export interface ReportGroup {
+  menuId: string | null;
+  menuPath: string | null;
+  menuName: string | null;
   id: string;
   name: string;
   note: string | null;
@@ -33,6 +36,7 @@ export interface ReportGroup {
 }
 
 export interface ReportDefinition {
+  runtime?: import('../report-runtime/report-runtime.config.js').RuntimeConfig | null;
   id: string;
   name: string;
   sql: string | null;

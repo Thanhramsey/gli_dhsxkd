@@ -44,6 +44,9 @@ export interface MenuInput {
 }
 
 export interface ReportGroup {
+  menuId: string | null
+  menuPath: string | null
+  menuName: string | null
   id: string
   name: string
   note: string | null
@@ -51,6 +54,7 @@ export interface ReportGroup {
 }
 
 export interface ReportDefinition {
+  runtime?: import('./report-runtime').RuntimeConfig | null
   id: string
   name: string
   sql: string | null
@@ -63,11 +67,13 @@ export interface ReportDefinition {
 }
 
 export interface ReportGroupInput {
+  menuId?: string
   name: string
   note?: string
 }
 
 export interface ReportInput {
+  runtime?: import('./report-runtime').RuntimeConfig
   name: string
   sql?: string
   tm1?: string

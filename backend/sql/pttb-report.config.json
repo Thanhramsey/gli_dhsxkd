@@ -1,0 +1,118 @@
+{
+  "kind": "procedure-report",
+  "version": 1,
+  "source": "NBH_CDS_NEW.BAO_CAO_GLI_PT_TB.PTM_THUEBAO_HUUTUYEN",
+  "sameMonth": false,
+  "excel": true,
+  "pdf": true,
+  "parameters": [
+    {
+      "name": "P_TUNGAY",
+      "label": "Từ ngày",
+      "type": "date",
+      "dbType": "DATE",
+      "required": true,
+      "defaultValue": "@monthStart",
+      "role": "from"
+    },
+    {
+      "name": "P_DENNGAY",
+      "label": "Đến ngày",
+      "type": "date",
+      "dbType": "DATE",
+      "required": true,
+      "defaultValue": "@today",
+      "role": "to"
+    },
+    {
+      "name": "P_LOAI_BC",
+      "label": "Loại báo cáo",
+      "type": "select",
+      "dbType": "NUMBER",
+      "required": true,
+      "defaultValue": "1",
+      "options": [
+        {
+          "title": "Theo địa bàn thuê bao",
+          "value": "1"
+        },
+        {
+          "title": "Theo nhân viên phát triển",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "P_DONVI",
+      "label": "Đơn vị",
+      "type": "select",
+      "dbType": "VARCHAR2",
+      "required": false,
+      "defaultValue": "ALL",
+      "lookup": "units"
+    }
+  ],
+  "columns": [
+    {
+      "key": "MA_DV",
+      "label": "Mã đơn vị",
+      "type": "text"
+    },
+    {
+      "key": "TEN_DV",
+      "label": "Đơn vị",
+      "type": "text"
+    },
+    {
+      "key": "MA_DV_PT",
+      "label": "Mã đơn vị phát triển",
+      "type": "text"
+    },
+    {
+      "key": "TEN_DV_PT",
+      "label": "Đơn vị phát triển",
+      "type": "text"
+    },
+    {
+      "key": "MA_NV_PT",
+      "label": "Mã nhân viên phát triển",
+      "type": "text"
+    },
+    {
+      "key": "TEN_NV_PT",
+      "label": "Nhân viên phát triển",
+      "type": "text"
+    },
+    {
+      "key": "NGAY_HT",
+      "label": "Ngày hoàn thành",
+      "type": "date"
+    },
+    {
+      "key": "MA_TB",
+      "label": "Mã thuê bao",
+      "type": "text"
+    },
+    {
+      "key": "TEN_TB",
+      "label": "Tên thuê bao",
+      "type": "text"
+    },
+    {
+      "key": "DIACHI_TB",
+      "label": "Địa chỉ thuê bao",
+      "type": "text"
+    },
+    {
+      "key": "LOAI_TB",
+      "label": "Dịch vụ",
+      "type": "text"
+    },
+    {
+      "key": "CUOC_TB_CHOT",
+      "label": "Cước thuê bao",
+      "type": "number",
+      "sum": true
+    }
+  ]
+}

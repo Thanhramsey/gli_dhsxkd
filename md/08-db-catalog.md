@@ -67,9 +67,11 @@ Mỗi người dùng thuộc tối đa một nhóm vì `LEVEL_ROLE` là một c�
 
 - `NHOMBC_ID` và `BAOCAO_ID` được sinh trong transaction có khóa bảng để tránh trùng ID.
 - Không được xóa nhóm báo cáo khi vẫn còn báo cáo tham chiếu đến nhóm.
-- `STRING_SQL` lưu câu lệnh Oracle SQL/PLSQL khi báo cáo truy vấn trực tiếp.
-- `PROC_PK` lưu package/procedure khi báo cáo lấy dữ liệu qua thủ tục.
-- `TM1` đến `TM7` là các cấu hình tham số của báo cáo và có thể để trống.
+- Đối chiếu DB 30/12/2026: `STRING_SQL` là CLOB; `TM1–TM7`, `PROC_PK`, `RPT_VIEW`, `RPT_EXPORT` đều NUMBER, không lưu tên proc/URL vào các cột này. `TM4`, `TM6`, `TM7` NOT NULL, không có default; báo cáo cấu hình mới dùng giá trị 0 cho ba trường legacy không được runtime sử dụng.
+- Phân hệ mới lưu JSON phiên bản 1 có marker `kind: procedure-report` trong `STRING_SQL`: nguồn được duyệt, tham số, cột và quyền xuất. Nội dung SQL cũ chỉ lưu/đọc để tương thích, không thực thi. Thuộc tính path ở JSON cũ không còn dùng cho định tuyến/quyền.
+- Menu gắn nhóm qua cột mới `ONEBSS_NHOMBC_GLI.MENU_ID NUMBER NULL`, unique index `UX_ONEBSS_NHOMBC_MENU`. Một nhóm chứa nhiều báo cáo qua `ONEBSS_BAOCAO_GLI.NHOMBC_ID`. URL lấy từ GLI_MENU; cần chạy script migration trước backend mới, xem `20-configured-reports.md`.
+- Nguồn thử nghiệm: `NBH_CDS_NEW.BAO_CAO_GLI_PT_TB.PTM_THUEBAO_HUUTUYEN(P_TUNGAY DATE, P_DENNGAY DATE, P_LOAI_BC NUMBER, P_DONVI VARCHAR2 DEFAULT 'ALL', P_RESULT OUT SYS_REFCURSOR)`. Loại 1: địa bàn thuê bao, 2: nhân viên phát triển. Ngày đến bao gồm hết ngày theo `< TRUNC(P_DENNGAY)+1` trong proc; Node không cộng thêm ngày. Proc không giới hạn cùng tháng; cấu hình có tùy chọn này.
+- Seed trên DB kết nối phát triển: báo cáo 1, nhóm 2, menu 402 `/bao-cao/pttb`. Script idempotent `backend/scripts/seed-pttb-report.mjs`, cấu hình `backend/sql/pttb-report.config.json`; không ghi đè báo cáo đã cấu hình và không sửa source/DB nghiệp vụ. Chi tiết `20-configured-reports.md`.
 
 Hai bảng cũ `NBH_NHOM_ND` và `NBH_NHOM_ND_MENU` không được ứng dụng truy vấn.
 

@@ -8,10 +8,12 @@ import {
   IsInt,
   IsNotEmpty,
   IsOptional,
+  IsObject,
   IsString,
   MaxLength,
   Min,
   MinLength,
+  Matches,
 } from 'class-validator';
 
 export class CreateUserDto {
@@ -41,16 +43,19 @@ export class AssignIdsDto {
 }
 
 export class CreateReportGroupDto {
-  @IsString() @IsNotEmpty() @MaxLength(200) name!: string;
-  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @IsOptional() @IsString() @Matches(/^\d*$/) menuId?: string;
+  @IsString() @IsNotEmpty() @MaxLength(100) name!: string;
+  @IsOptional() @IsString() @MaxLength(100) note?: string;
 }
 
 export class UpdateReportGroupDto {
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(200) name?: string;
-  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @IsOptional() @IsString() @Matches(/^\d*$/) menuId?: string;
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) name?: string;
+  @IsOptional() @IsString() @MaxLength(100) note?: string;
 }
 
 export class CreateReportDto {
+  @IsOptional() @IsObject() runtime?: Record<string, unknown>;
   @IsString() @IsNotEmpty() @MaxLength(500) name!: string;
   @IsOptional() @IsString() sql?: string;
   @IsOptional() @IsString() @MaxLength(500) tm1?: string;
