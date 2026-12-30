@@ -257,6 +257,68 @@ test('analysis separates rate trends from raw volume and scenarios preserve curr
   assert.equal(real.previousTargets.retain.gap, 989)
 })
 
+test('action plans respond to actual gaps, name priority areas and adapt steps to the selected service', () => {
+  const before=utils.adMetrics(counts(1000,20,10,5)),now=utils.adMetrics(counts(1000,10,20,15));
+  const areas=utils.adSummaries([row(1,'a','Priority area',counts(1000,10,20,15),counts(1000,20,10,5))],'all','area',before);
+  const plan=analysisUtils.adActionPlan(areas,now,before,before,'mesh');
+  assert.deepEqual(plan.map(x=>x.key),['retain','grow','balance']);
+  assert.ok(plan[0].actions[0].includes(areas[0].name));
+  assert.ok(plan[1].evidence.includes('10'));assert.ok(plan[1].actions.some(x=>x.includes('Wi-Fi')));
+  assert.ok(plan[2].tracking.includes('cuối kỳ'));
+  const better=utils.adMetrics(counts(1000,30,2,2));
+  assert.deepEqual(analysisUtils.adActionPlan([],better,before,before).map(x=>x.key),['maintain']);
+  const invalid=utils.adMetrics(counts(0,null,null,null));
+  const unknown=analysisUtils.adActionPlan([],invalid,invalid,invalid);
+  assert.deepEqual(unknown.map(x=>x.key),['verify']);assert.ok(!JSON.stringify(unknown).includes('NaN'));
+});
+
+test('service focus compares each service with its own previous rate and keeps discrete target gaps separate', () => {
+  const items=[
+    {key:'fiber',name:'Fiber',current:utils.adMetrics(counts(1000,20,15,15)),previous:utils.adMetrics(counts(1000,40,5,5))},
+    {key:'camera',name:'Camera',current:utils.adMetrics(counts(10,0,1,1)),previous:utils.adMetrics(counts(10,1,0,0))},
+    {key:'mesh',name:'Mesh',current:utils.adMetrics(counts(0,0,0,0)),previous:utils.adMetrics(counts(0,0,0,0))},
+  ];
+  const grow=analysisUtils.adServiceFocus(items,'grow'),retain=analysisUtils.adServiceFocus(items,'retain');
+  assert.deepEqual(grow.map(x=>[x.key,x.target.gap]),[['fiber',20],['camera',1]]);
+  assert.deepEqual(retain.map(x=>[x.key,x.target.gap]),[['fiber',10],['camera',1]]);
+  assert.equal(retain[1].target.reference,0);
+  const good=utils.adMetrics(counts(1000,50,0,0));
+  const mixed=analysisUtils.adActionPlan([],good,good,good,'all',items);
+  assert.deepEqual(mixed.map(x=>x.key),['retain','grow']);assert.ok(mixed[0].evidence.includes('2 dịch vụ'));
+});
+
+test('analysis priority search filters names, keeps comparisons intact and can emit service drilldown', async () => {
+  const effect=vue.effectScope();
+  const now=utils.adMetrics(counts(1000,10,15,15)),before=utils.adMetrics(counts(1000,20,5,5));
+  const areas=utils.adSummaries([row(1,'a','A',counts(1000,10,15,15),counts(1000,20,5,5))],'all','area',before);
+  const panel=effect.run(()=>component('components/AttackDefenseAnalysis',{modelValue:true,areas,current:now,previous:before,baseline:before,serviceCode:'all',serviceDetails:[{key:'fiber',name:'Fiber',current:now,previous:before}]},'search,entries,actionPlan,serviceFocus,emit'));
+  try{assert.equal(panel.entries.value.length,1);panel.search.value='not matching';assert.equal(panel.entries.value.length,0);assert.equal(panel.actionPlan.value[0].key,'retain');assert.equal(panel.serviceFocus.value.retain[0].key,'fiber');panel.emit('select-service','fiber');assert.deepEqual(panel.events,[['select-service','fiber']]);}finally{effect.stop()}
+});
+
+test('recent alerts filter identities without losing cancellation-only areas and use a labeled total/stock ratio',()=>{
+  const {adRecentAreas}=loadFile(path.join(__dirname,'../src/utils/attack-defense-recent.ts'));
+  const areas=utils.adSummaries(rows,'all','area',utils.adTotals(rows,'all'));
+  const source={rows:[
+    {partitionCode:'6',unitCode:'a',areaCode:'0001',unitName:'A',services:{all:{current:12,previous:0}}},
+    {partitionCode:'19',unitCode:'a',areaCode:'0001',unitName:'Other partition',services:{all:{current:20,previous:10}}},
+    {partitionCode:'6',unitCode:'a',areaCode:'missing',unitName:'A',services:{all:{current:7,previous:14}}},
+  ]};
+  const all=adRecentAreas(source,areas,'all');assert.equal(all.length,3);assert.equal(all[0].current,20);assert.equal(all[0].canSelect,false);assert.equal(all[0].ratio,null);
+  const own=adRecentAreas(source,areas,'all',JSON.stringify(['6','a']));assert.equal(own.length,2);assert.equal(own[0].changeRate,null);assert.equal(own[0].delta,12);assert.equal(own[0].ratio,12);assert.equal(own[1].changeRate,-50);
+  assert.equal(adRecentAreas(source,areas,'all',null,areas[0].key).length,1);
+});
+
+test('recent alert window switching ignores old responses, caches a window and reports failures',async()=>{
+  const effect=vue.effectScope(),pending=[];
+  const props=vue.reactive({endDate:'2026-12-30',reportFromDate:'2026-12-01',areas:[],service:'all',unitKey:null,areaKey:null});
+  const app=effect.run(()=>component('components/AttackDefenseRecentAlerts',props,'days,data,loading,error,load',{recentTerminations:(end,days)=>new Promise((resolve,reject)=>pending.push({end,days,resolve,reject}))}));
+  try{
+    assert.equal(pending[0].days,7);app.days.value=3;await vue.nextTick();assert.equal(pending[1].days,3);
+    pending[1].resolve({days:3,rows:[]});await new Promise(r=>setImmediate(r));pending[0].resolve({days:7,rows:[]});await new Promise(r=>setImmediate(r));assert.equal(app.data.value.days,3);
+    await app.load();assert.equal(pending.length,2);props.endDate='2027-01-02';await vue.nextTick();assert.equal(pending[2].end,'2027-01-02');pending[2].reject(new Error('failed'));await new Promise(r=>setImmediate(r));assert.equal(app.loading.value,false);assert.equal(app.data.value,null);assert.ok(app.error.value);
+  }finally{effect.stop()}
+});
+
 test('stale responses cannot overwrite the latest report; invalid cross-month date never calls Oracle API', async () => {
   const effect = vue.effectScope(), pending = []
   const app = effect.run(() => component('views/AttackDefenseView', {}, 'report,load,fromDate,toDate', { report: () => new Promise(resolve => pending.push(resolve)) }))

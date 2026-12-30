@@ -47,6 +47,7 @@ const services = computed<AdSummary[]>(() => adServices.filter(item => item.valu
     status: adClassify(now, average), attackRank: null, retentionRank: null }
 }))
 const matrixDimension = computed<'unit' | 'area'>(() => level.value === 'area' || (level.value === 'unit' && unit.value != null) ? 'area' : 'unit')
+const analysisServices = computed(() => services.value.map(item => ({key:item.key as AdService,name:item.name,current:item.current,previous:item.previous})))
 const matrixItems = computed(() => matrixDimension.value === 'area' ? areas.value : units.value)
 const showAllRecommendations = ref(false)
 const recommendationStatus = ref<'all' | AdStatus>('all')
@@ -209,7 +210,7 @@ onMounted(load)
               </v-card>
             </template>
           </AttackDefenseCharts>
-          <AttackDefenseAnalysis v-model="analysisOpen" :areas="areas" :current="current" :previous="previous" :baseline="baseline" :scope="scopeTitle" :service="serviceTitle" :period="period" :duplicate="issues.duplicate > 0" @select="chooseAnalysisArea" />
+          <AttackDefenseAnalysis v-model="analysisOpen" :areas="areas" :current="current" :previous="previous" :baseline="baseline" :scope="scopeTitle" :service="serviceTitle" :service-code="service" :service-details="analysisServices" :end-date="report?.toDate" :report-from-date="report?.fromDate" :recent-unit-key="level==='province'?null:unit" :recent-area-key="level==='area'?area:null" :period="period" :duplicate="issues.duplicate > 0" @select="chooseAnalysisArea" @select-service="service = $event" />
           <div class="tcpt-section"><h2>BÁO CÁO CHI TIẾT</h2><small>Số lượng: thuê bao · Tỷ lệ: % · Chênh tỷ lệ: điểm %</small></div>
           <v-card class="tcpt-panel tcpt-table-panel" elevation="0"><v-tabs v-model="tab" color="primary" class="tcpt-tabs"><v-tab value="units">Đánh giá TTVT / đơn vị</v-tab><v-tab value="areas">Chi tiết khu vực</v-tab><v-tab value="services">Theo dịch vụ</v-tab></v-tabs><div class="tcpt-table-toolbar"><div><h3>{{ tab === 'units' ? 'Đánh giá đơn vị so với bình quân tỉnh' : tab === 'areas' ? 'Kết quả và nhân sự phụ trách khu vực' : 'Hiệu quả theo từng dịch vụ' }}</h3><small>{{ headers.length }} cột · Cột cuối: {{ headers.at(-1)?.title }} · Cuộn ngang để xem thêm</small></div><div class="tcpt-table-actions"><div class="tcpt-compare-control"><v-switch v-model="compareColumns" label="Hiện số kỳ trước" color="primary" density="compact" hide-details flat class="tcpt-compare-switch" /></div><v-text-field v-model="search" label="Tìm trong bảng" prepend-inner-icon="mdi-magnify" clearable variant="outlined" density="compact" hide-details class="tcpt-table-search" /></div></div>
             <div class="tcpt-table-inset"><v-data-table :key="tab" v-model:page="page" :headers="headers" :items="tableItems" item-value="key" :search="search ?? ''" :items-per-page="20" :items-per-page-options="[20, 50, 100]" class="tcpt-table" :style="{ '--tcpt-table-width': `${tableMinWidth}px` }" hover @click:row="chooseTable">

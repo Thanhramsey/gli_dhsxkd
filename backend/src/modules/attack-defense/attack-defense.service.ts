@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import oracledb from 'oracledb';
 import { OracleService } from '../../database/oracle.service.js';
 import { HuuTuyenReportDto, validateHuuTuyenRange } from '../huu-tuyen/huu-tuyen.dto.js';
+import { recentTerminationRanges, type RecentTerminationsDto } from './recent-terminations.dto.js';
 
 const columns = {
   all: ['TONG_HIEN_HUU', 'TONG_PTM', 'TONG_TL', 'THANHLY_HIEN_HUU_TONG'],
@@ -45,6 +46,28 @@ export function mapAttackDefenseRow(row: Record<string, unknown>, id: number) {
 @Injectable()
 export class AttackDefenseService {
   constructor(private readonly oracle: OracleService) {}
+  async recentTerminations(input:RecentTerminationsDto) {
+    const range=recentTerminationRanges(input);
+    // Same completion date, service conditions and DISTINCT subscriber counting as THANHLY_CT in the report proc.
+    // Independent of its snapshot-derived area list, so cancellation-only areas are not discarded.
+    const services={all:'1=1',fixed:'A.DICHVUVT_ID IN (1,10,11)',fiber:'A.LOAITB_ID=58',mytv:'A.LOAITB_ID IN (61,171)',tsl:'A.DICHVUVT_ID IN (7,8,9)',mesh:'A.LOAITB_ID=210',camera:'A.LOAITB_ID IN (222,224)'};
+    const projection=Object.entries(services).flatMap(([key,condition])=>[
+      `COUNT(DISTINCT CASE WHEN A.NGAY_HT >= :currentFrom AND (${condition}) THEN A.THUEBAO_ID END) AS NOW_${key.toUpperCase()}`,
+      `COUNT(DISTINCT CASE WHEN A.NGAY_HT < :currentFrom AND (${condition}) THEN A.THUEBAO_ID END) AS BEFORE_${key.toUpperCase()}`,
+    ]).join(', ');
+    const rows=await this.oracle.executeQuery<Record<string,unknown>>(`SELECT A.PHANVUNG_ID,A.MA_DV_TTVT AS MA_DV,A.KHUVUC_ID,MAX(A.TEN_DV_TTVT) AS TEN_DV,${projection}
+      FROM NBH_CDS_NEW.GLI_TB_THANHLY A
+      WHERE A.NGAY_HT >= :previousFrom AND A.NGAY_HT < :exclusiveEnd
+      AND (A.DICHVUVT_ID IN (1,10,11,7,8,9) OR A.LOAITB_ID IN (58,61,171,210,222,224)) AND A.KHUVUC_ID IS NOT NULL
+      GROUP BY A.PHANVUNG_ID,A.MA_DV_TTVT,A.KHUVUC_ID`,{
+        currentFrom:{dir:oracledb.BIND_IN,type:oracledb.DATE,val:localDate(range.fromDate)},
+        previousFrom:{dir:oracledb.BIND_IN,type:oracledb.DATE,val:localDate(range.previousFromDate)},
+        exclusiveEnd:{dir:oracledb.BIND_IN,type:oracledb.DATE,val:localDate(range.exclusiveEnd)},
+      });
+    const {exclusiveEnd:_end,...periods}=range;
+    return {...periods,rows:rows.map(row=>({partitionCode:text(row.PHANVUNG_ID),unitCode:text(row.MA_DV),unitName:text(row.TEN_DV),areaCode:text(row.KHUVUC_ID),
+      services:Object.fromEntries(Object.keys(services).map(key=>[key,{current:count(row[`NOW_${key.toUpperCase()}`]),previous:count(row[`BEFORE_${key.toUpperCase()}`])}]))}))};
+  }
   async report(input: HuuTuyenReportDto) {
     validateHuuTuyenRange(input);
     const result = await this.oracle.executeProcedure('NBH_CDS_NEW.DHXS_KINHDOANH_HUUTUYEN', 'MA_TRAN_PHONG_THU_TAN_CONG', {

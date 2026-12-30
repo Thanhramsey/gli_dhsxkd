@@ -7,6 +7,8 @@ export interface AdRow {
   services: Record<AdService, { current: AdCounts; previous: AdCounts }>
 }
 export interface AdReport { fromDate: string; toDate: string; previousFromDate: string; previousToDate: string; rows: AdRow[] }
+export interface AdRecentRow {partitionCode:string;unitCode:string;unitName:string;areaCode:string;services:Record<AdService,{current:number|null;previous:number|null}>}
+export interface AdRecentReport {days:3|5|7;fromDate:string;toDate:string;previousFromDate:string;previousToDate:string;rows:AdRecentRow[]}
 export type AdStatus = 'good' | 'grow' | 'retain' | 'critical' | 'unknown'
 export interface AdSummary {
   key: string; name: string; unitName: string; unitKey: string; areaCode: string; areaCount: number

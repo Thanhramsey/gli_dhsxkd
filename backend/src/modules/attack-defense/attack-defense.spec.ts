@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { AttackDefenseController } from './attack-defense.controller.js';
 import { AttackDefenseMenuGuard } from './attack-defense-menu.guard.js';
 import { AttackDefenseService, mapAttackDefenseRow, previousOracleDate } from './attack-defense.service.js';
+import { recentTerminationRanges } from './recent-terminations.dto.js';
 
 describe('Attack defense report', () => {
   let app: INestApplication;
@@ -53,6 +54,28 @@ describe('Attack defense report', () => {
     expect(previousOracleDate('2028-03-31')).toBe('2028-02-29');
     expect(previousOracleDate('2026-01-01')).toBe('2025-12-01');
     expect(previousOracleDate('2026-12-20')).toBe('2026-11-20');
+  });
+  it('builds complete consecutive 3/5/7-day windows across months, leap days and years',()=>{
+    expect(recentTerminationRanges({toDate:'2026-12-30',days:7})).toEqual({days:7,fromDate:'2026-12-24',toDate:'2026-12-30',previousFromDate:'2026-12-17',previousToDate:'2026-12-23',exclusiveEnd:'2026-12-31'});
+    expect(recentTerminationRanges({toDate:'2027-01-02',days:3})).toMatchObject({fromDate:'2026-12-31',previousFromDate:'2026-12-28',previousToDate:'2026-12-30'});
+    expect(recentTerminationRanges({toDate:'2028-03-01',days:5})).toMatchObject({fromDate:'2028-02-26',previousFromDate:'2028-02-21',previousToDate:'2028-02-25'});
+    expect(()=>recentTerminationRanges({toDate:'2026-02-30',days:7})).toThrow();
+  });
+  it('protects the recent endpoint with the same menu and validates its exact date/window body',async()=>{
+    const url='/dhsxkd/tancong-phongthu/recent-terminations';
+    await request(app.getHttpServer()).post(url).send({toDate:'2026-12-30',days:7}).expect(401);
+    await request(app.getHttpServer()).post(url).set('Authorization','other').send({toDate:'2026-12-30',days:7}).expect(403);
+    for(const body of [{toDate:'2026-02-30',days:7},{toDate:'2026-12-30',days:4},{toDate:"2026-12-30' OR 1=1",days:3},{toDate:'2026-12-30',days:5,sql:'SELECT 1'}])await request(app.getHttpServer()).post(url).set('Authorization','attack-defense').send(body).expect(400);
+    expect(executeProcedure).not.toHaveBeenCalled();
+  });
+  it('queries only aggregated recent terminations with typed dates and preserves partition/unit/area identity',async()=>{
+    const query=vi.fn().mockResolvedValue([{PHANVUNG_ID:6,MA_DV:'237.301',TEN_DV:'Unit',KHUVUC_ID:9,NOW_ALL:12,BEFORE_ALL:0,NOW_FIBER:8,BEFORE_FIBER:0}]);
+    const service=new AttackDefenseService({executeQuery:query} as unknown as OracleService);
+    const r=await service.recentTerminations({toDate:'2027-01-02',days:3});
+    expect(r.rows[0]).toMatchObject({partitionCode:'6',unitCode:'237.301',areaCode:'9',services:{all:{current:12,previous:0},fiber:{current:8,previous:0}}});
+    const [sql,binds]=query.mock.calls[0]!;expect(sql).toContain('COUNT(DISTINCT CASE');expect(sql).toContain('NBH_CDS_NEW.GLI_TB_THANHLY');expect(sql).not.toContain('2027-01-02');
+    expect(binds.currentFrom.type).toBeDefined();expect(binds.currentFrom.val).toEqual(new Date(2026,11,31));expect(binds.previousFrom.val).toEqual(new Date(2026,11,28));expect(binds.exclusiveEnd.val).toEqual(new Date(2027,0,3));
+    expect(sql).not.toContain('TEN_TB');expect(r.rows[0]?.services.mesh.current).toBeNull();
   });
   it('preserves identity, both periods, null/zero and distinct total/cohort terminations', () => {
     const row = mapAttackDefenseRow({ PHANVUNG_ID: 6, MA_DV: '237.301 ', TEN_DV: 'Unit', KHUVUC_ID: '0001', TEN_KV: 'Area', TEN_NVKT: 'Tech',

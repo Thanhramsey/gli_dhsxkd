@@ -281,13 +281,13 @@ onMounted(load)
     </v-dialog>
 
     <v-dialog v-model="reportDialog" max-width="1120" scrollable>
-      <v-card>
-        <v-card-title class="d-flex align-center justify-space-between"><span>{{ editingReport ? 'Cập nhật báo cáo' : 'Thêm báo cáo' }}</span><v-btn icon="mdi-close" variant="text" @click="reportDialog = false" /></v-card-title>
+      <v-card class="report-editor-dialog">
+        <v-card-title class="report-editor-heading"><div class="d-flex align-center ga-2"><v-icon icon="mdi-file-document-edit-outline" color="primary" size="23" /><span>{{ editingReport ? 'Cập nhật báo cáo' : 'Thêm báo cáo' }}</span></div><v-btn icon="mdi-close" aria-label="Đóng cấu hình báo cáo" size="small" variant="text" @click="reportDialog = false" /></v-card-title>
         <v-divider />
         <v-form @submit.prevent="saveReport">
-          <v-card-text class="report-form"><v-row>
-            <v-col cols="12" md="8"><v-text-field v-model.trim="reportForm.name" label="Tên báo cáo *" variant="outlined" maxlength="500" /></v-col>
-            <v-col cols="12" md="4"><v-select v-model="reportForm.groupId" :items="groupOptions" :label="runtimeMode ? 'Nhóm báo cáo *' : 'Nhóm báo cáo'" variant="outlined" :clearable="!runtimeMode" /></v-col>
+          <v-card-text class="report-form"><v-row dense>
+            <v-col cols="12" md="8"><v-text-field v-model.trim="reportForm.name" label="Tên báo cáo *" variant="outlined" density="compact" hide-details maxlength="500" /></v-col>
+            <v-col cols="12" md="4"><v-select v-model="reportForm.groupId" :items="groupOptions" :label="runtimeMode ? 'Nhóm báo cáo *' : 'Nhóm báo cáo'" variant="outlined" density="compact" hide-details :clearable="!runtimeMode" /></v-col>
             <v-col cols="12"><v-switch v-model="runtimeMode" :disabled="!!editingReport?.runtime" label="Báo cáo tự cấu hình theo procedure" color="primary" density="compact" hide-details /></v-col>
             <v-col v-if="runtimeMode" cols="12"><ReportRuntimeEditor v-model="runtimeConfig" /></v-col>
             <template v-else>
@@ -330,7 +330,7 @@ onMounted(load)
 .report-table :deep(tbody tr) { transition: background-color .15s ease; }
 .report-table :deep(tbody tr:hover) { background: rgba(var(--v-theme-primary), .045); }
 .report-table :deep(.v-data-table-footer) { min-height: 64px; border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
-.report-form { min-height: 65vh; }
+.report-editor-dialog{border-radius:5px!important}.report-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;font-size:18px;font-weight:700}.report-editor-dialog>.v-form{display:flex;flex-direction:column;min-height:0;overflow:hidden}.report-form{padding:18px;overflow-y:auto;max-height:calc(90vh - 140px)}.report-form>.v-row{row-gap:10px}.report-editor-dialog :deep(.v-btn){letter-spacing:0;text-transform:none;border-radius:5px}
 @media (max-width: 900px) { .report-config { width: min(100% - 24px, 1440px); }.page-head,.panel-head,.toolbar { align-items: stretch; flex-direction: column; }.toolbar :deep(.v-input) { width: 100%!important; } }
 </style>
 
